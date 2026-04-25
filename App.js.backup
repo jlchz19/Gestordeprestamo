@@ -1,0 +1,5115 @@
+import React, { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView, SafeAreaView, Animated, Dimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const { width } = Dimensions.get('window');
+
+// Storage utilities
+const storage = {
+  async getItem(key) {
+    try {
+      const value = await AsyncStorage.getItem(key);
+      return value ? JSON.parse(value) : null;
+    } catch (error) {
+      console.error('Error getting item:', error);
+      return null;
+    }
+  },
+  
+  async setItem(key, value) {
+    try {
+      await AsyncStorage.setItem(key, JSON.stringify(value));
+    } catch (error) {
+      console.error('Error setting item:', error);
+    }
+  },
+  
+  async removeItem(key) {
+    try {
+      await AsyncStorage.removeItem(key);
+    } catch (error) {
+      console.error('Error removing item:', error);
+    }
+  }
+};
+
+function LoginScreen({ onLogin }) {
+  const [showRegister, setShowRegister] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loginData, setLoginData] = useState({ username: '', password: '' });
+  const [registerData, setRegisterData] = useState({
+    nombre: '',
+    apellido: '',
+    cedula: '',
+    telefono: '',
+    correo: '',
+    password: '',
+    confirmPassword: '',
+    direccion: '',
+    pais: 'Venezuela',
+    fotoPersona: null,
+    fotoCedulaFrontal: null,
+    fotoCedulaReverso: null,
+    dondeVive: ''
+  });
+
+  const handleLogin = async () => {
+    if (!loginData.username || !loginData.password) {
+      Alert.alert('Error', 'Por favor completa usuario y contraseña');
+      return;
+    }
+    setIsLoading(true);
+    
+    try {
+      if (loginData.username === 'admin' && loginData.password === '1234') {
+        // Login como administrador
+        onLogin({ role: 'admin', user: { username: 'admin' } });
+      } else {
+        // Buscar cliente por username y contraseña
+        const clientes = await storage.getItem('clientes') || [];
+        const cliente = clientes.find(c => c.username === loginData.username && c.password === loginData.password);
+        
+        if (cliente) {
+          // Verificar si tiene registro completo
+          if (cliente.registroCompleto) {
+            onLogin({ role: 'cliente', user: cliente });
+          } else {
+            onLogin({ role: 'cliente', user: cliente, needsCompleteRegistration: true });
+          }
+        } else {
+          Alert.alert('Error', 'Credenciales incorrectas');
+        }
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Error al iniciar sesión');
+    }
+    
+    setIsLoading(false);
+  };
+
+  const handleRegister = async () => {
+    if (!registerData.nombre || !registerData.apellido || !registerData.cedula || !registerData.telefono || !registerData.correo || !registerData.password) {
+      Alert.alert('Error', 'Por favor completa todos los campos obligatorios');
+      return;
+    }
+
+    if (registerData.password !== registerData.confirmPassword) {
+      Alert.alert('Error', 'Las contraseñas no coinciden');
+      return;
+    }
+    
+    if (registerData.password.length < 6) {
+      Alert.alert('Error', 'La contraseña debe tener al menos 6 caracteres');
+      return;
+    }
+    
+    try {
+      // Guardar cliente en AsyncStorage
+      const clientes = await storage.getItem('clientes') || [];
+      const newCliente = {
+        id: Date.now().toString(),
+        username: registerData.cedula, // Usar cédula como username
+        password: registerData.password, // Usar contraseña del cliente
+        ...registerData,
+        registroCompleto: false,
+        fechaRegistro: new Date().toISOString().split('T')[0]
+      };
+      clientes.push(newCliente);
+      await storage.setItem('clientes', clientes);
+      
+      Alert.alert('Éxito', 'Cliente registrado correctamente. Tu usuario es tu cédula.');
+      setRegisterData({
+        nombre: '',
+        apellido: '',
+        cedula: '',
+        telefono: '',
+        correo: '',
+        password: '',
+        confirmPassword: '',
+        direccion: '',
+        pais: 'Venezuela',
+        fotoPersona: null,
+        fotoCedulaFrontal: null,
+        fotoCedulaReverso: null,
+        dondeVive: ''
+      });
+      setShowRegister(false);
+    } catch (error) {
+      Alert.alert('Error', 'Error al registrar cliente');
+    }
+  };
+
+  if (showRegister) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.loginBox}>
+          <Text style={styles.title}>REGISTRAR CLIENTE</Text>
+          <Text style={styles.subtitle}>Complete los datos del cliente</Text>
+          
+          <View style={styles.inputRow}>
+            <TextInput
+              style={[styles.input, styles.inputHalf]}
+              placeholder="Nombre *"
+              value={registerData.nombre}
+              onChangeText={(text) => setRegisterData({...registerData, nombre: text})}
+              placeholderTextColor="#666"
+            />
+            <TextInput
+              style={[styles.input, styles.inputHalf]}
+              placeholder="Apellido *"
+              value={registerData.apellido}
+              onChangeText={(text) => setRegisterData({...registerData, apellido: text})}
+              placeholderTextColor="#666"
+            />
+          </View>
+          
+          <TextInput
+            style={styles.input}
+            placeholder="Cédula *"
+            value={registerData.cedula}
+            onChangeText={(text) => setRegisterData({...registerData, cedula: text})}
+            placeholderTextColor="#666"
+            keyboardType="numeric"
+          />
+          
+          <TextInput
+            style={styles.input}
+            placeholder="Teléfono *"
+            value={registerData.telefono}
+            onChangeText={(text) => setRegisterData({...registerData, telefono: text})}
+            placeholderTextColor="#666"
+            keyboardType="phone-pad"
+          />
+          
+          <TextInput
+            style={styles.input}
+            placeholder="Correo *"
+            value={registerData.correo}
+            onChangeText={(text) => setRegisterData({...registerData, correo: text})}
+            placeholderTextColor="#666"
+            keyboardType="email-address"
+          />
+          
+          <TextInput
+            style={styles.input}
+            placeholder="Contraseña *"
+            value={registerData.password}
+            onChangeText={(text) => setRegisterData({...registerData, password: text})}
+            secureTextEntry
+            placeholderTextColor="#666"
+          />
+          
+          <TextInput
+            style={styles.input}
+            placeholder="Confirmar Contraseña *"
+            value={registerData.confirmPassword}
+            onChangeText={(text) => setRegisterData({...registerData, confirmPassword: text})}
+            secureTextEntry
+            placeholderTextColor="#666"
+          />
+          
+          <TouchableOpacity 
+            style={[styles.button, isLoading && styles.buttonDisabled]}
+            onPress={handleRegister}
+            disabled={isLoading}
+          >
+            <Text style={styles.buttonText}>
+              {isLoading ? 'GUARDANDO...' : 'REGISTRAR'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={styles.linkButton}
+            onPress={() => setShowRegister(false)}
+          >
+            <Text style={styles.linkText}>¿Ya tienes cuenta? Iniciar sesión</Text>
+          </TouchableOpacity>
+        </View>
+        <StatusBar style="light" />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.loginBox}>
+        <Text style={styles.title}>GESTOR DE COBROS</Text>
+        <Text style={styles.subtitle}>Sistema de Gestión de Préstamos</Text>
+        
+        <TextInput
+          style={styles.input}
+          placeholder="Usuario"
+          value={loginData.username}
+          onChangeText={(text) => setLoginData({...loginData, username: text})}
+          autoCapitalize="none"
+          placeholderTextColor="#666"
+        />
+        
+        <TextInput
+          style={styles.input}
+          placeholder="Contraseña"
+          value={loginData.password}
+          onChangeText={(text) => setLoginData({...loginData, password: text})}
+          secureTextEntry
+          placeholderTextColor="#666"
+        />
+        
+        <TouchableOpacity 
+          style={[styles.button, isLoading && styles.buttonDisabled]}
+          onPress={handleLogin}
+          disabled={isLoading}
+        >
+          <Text style={styles.buttonText}>
+            {isLoading ? 'CARGANDO...' : 'INICIAR SESIÓN'}
+          </Text>
+        </TouchableOpacity>
+        
+        <View style={styles.loginOptions}>
+          <TouchableOpacity style={styles.linkButton}>
+            <Text style={styles.linkText}>¿Olvidaste tu contraseña?</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[styles.linkButton, styles.registerLink]}
+            onPress={() => setShowRegister(true)}
+          >
+            <Text style={styles.linkText}>¿No tienes cuenta? Regístrate</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      <StatusBar style="light" />
+    </View>
+  );
+}
+
+// Pantalla para completar registro de cliente - MEJORADA
+function CompleteRegistrationScreen({ user, onComplete }) {
+  const [currentStep, setCurrentStep] = useState(1);
+  const [formData, setFormData] = useState({
+    direccion: user.direccion || '',
+    pais: user.pais || 'Venezuela',
+    dondeVive: user.dondeVive || '',
+    fotoPersona: user.fotoPersona || null,
+    fotoCedulaFrontal: user.fotoCedulaFrontal || null,
+    fotoCedulaReverso: user.fotoCedulaReverso || null
+  });
+  const [errors, setErrors] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [activePhotoType, setActivePhotoType] = useState(null);
+
+  const validateStep = (step) => {
+    const newErrors = {};
+    if (step === 1) {
+      if (!formData.direccion.trim() || formData.direccion.length < 10) {
+        newErrors.direccion = 'Ingresa una dirección completa (mínimo 10 caracteres)';
+      }
+      if (!formData.dondeVive.trim() || formData.dondeVive.length < 5) {
+        newErrors.dondeVive = 'Describe una referencia de ubicación clara';
+      }
+    }
+    if (step === 2) {
+      if (!formData.fotoPersona) {
+        newErrors.fotos = 'La foto personal es obligatoria';
+      }
+      if (!formData.fotoCedulaFrontal || !formData.fotoCedulaReverso) {
+        newErrors.fotos = newErrors.fotos || 'Ambas fotos de la cédula son obligatorias';
+      }
+    }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleNext = () => {
+    if (validateStep(currentStep)) {
+      setCurrentStep(currentStep + 1);
+    }
+  };
+
+  const handleBack = () => {
+    setCurrentStep(currentStep - 1);
+    setErrors({});
+  };
+
+  const handlePhotoPress = (photoType) => {
+    Alert.alert(
+      'Seleccionar foto',
+      '¿Cómo deseas subir la foto?',
+      [
+        { text: 'Cámara', onPress: () => simulatePhotoCapture(photoType) },
+        { text: 'Galería', onPress: () => simulatePhotoSelection(photoType) },
+        { text: 'Cancelar', style: 'cancel' }
+      ]
+    );
+  };
+
+  const simulatePhotoCapture = (photoType) => {
+    // Simulación - en producción usar expo-image-picker
+    setFormData({...formData, [photoType]: `camera_${photoType}_${Date.now()}`});
+    setActivePhotoType(photoType);
+  };
+
+  const simulatePhotoSelection = (photoType) => {
+    // Simulación - en producción usar expo-image-picker
+    setFormData({...formData, [photoType]: `gallery_${photoType}_${Date.now()}`});
+    setActivePhotoType(photoType);
+  };
+
+  const removePhoto = (photoType) => {
+    Alert.alert(
+      'Eliminar foto',
+      '¿Estás seguro de que deseas eliminar esta foto?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Eliminar', style: 'destructive', onPress: () => setFormData({...formData, [photoType]: null}) }
+      ]
+    );
+  };
+
+  const handleComplete = async () => {
+    if (!validateStep(currentStep)) {
+      return;
+    }
+
+    setIsLoading(true);
+    
+    try {
+      const clientes = await storage.getItem('clientes') || [];
+      const clienteIndex = clientes.findIndex(c => c.id === user.id);
+      
+      if (clienteIndex !== -1) {
+        clientes[clienteIndex] = {
+          ...clientes[clienteIndex],
+          ...formData,
+          registroCompleto: true,
+          fechaCompletado: new Date().toISOString().split('T')[0]
+        };
+        await storage.setItem('clientes', clientes);
+        
+        setShowSuccessModal(true);
+        setTimeout(() => {
+          onComplete({ ...user, ...formData, registroCompleto: true });
+        }, 2000);
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Error al completar registro. Intenta nuevamente.');
+    }
+    
+    setIsLoading(false);
+  };
+
+  const renderStepIndicator = () => (
+    <View style={styles.stepIndicator}>
+      {[1, 2, 3].map((step) => (
+        <View key={step} style={styles.stepRow}>
+          <View style={[
+            styles.stepCircle,
+            ...(currentStep >= step ? [styles.stepCircleActive] : []),
+            ...(currentStep > step ? [styles.stepCircleCompleted] : [])
+          ]}>
+            {currentStep > step ? (
+              <Text style={styles.stepCheck}>✓</Text>
+            ) : (
+              <Text style={[
+                styles.stepNumber,
+                ...(currentStep >= step ? [styles.stepNumberActive] : [])
+              ]}>{step}</Text>
+            )}
+          </View>
+          <Text style={[
+            styles.stepLabel,
+            ...(currentStep >= step ? [styles.stepLabelActive] : [])
+          ]}>
+            {step === 1 ? 'Ubicación' : step === 2 ? 'Verificación' : 'Confirmar'}
+          </Text>
+          {step < 3 && <View style={[
+            styles.stepLine,
+            ...(currentStep > step ? [styles.stepLineActive] : [])
+          ]} />}
+        </View>
+      ))}
+    </View>
+  );
+
+  const renderStep1 = () => (
+    <View style={styles.stepContent}>
+      <View style={styles.welcomeCardEnhanced}>
+        <View style={styles.avatarContainer}>
+          <View style={styles.avatarPlaceholderEnhanced}>
+            <Text style={styles.avatarTextEnhanced}>
+              {user.nombre ? user.nombre.charAt(0).toUpperCase() : 'U'}
+            </Text>
+          </View>
+          <View style={styles.avatarRing} />
+        </View>
+        <Text style={styles.welcomeTitleEnhanced}>¡Hola, {user.nombre}!</Text>
+        <Text style={styles.welcomeSubtitleEnhanced}>
+          Completa tu perfil para acceder a todos los servicios
+        </Text>
+      </View>
+
+      <View style={styles.formCard}>
+        <View style={styles.formSectionEnhanced}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIcon}>
+              <Text style={styles.sectionIconText}>📍</Text>
+            </View>
+            <View style={styles.sectionTitleContainer}>
+              <Text style={styles.formLabelEnhanced}>Dirección Completa *</Text>
+              <Text style={styles.formHint}>Dirección exacta de tu residencia</Text>
+            </View>
+          </View>
+          <TextInput
+            style={[styles.formInputEnhanced, errors.direccion && styles.inputError]}
+            placeholder="Ej: Calle Principal #123, Apartamento 4B, Urbanización Centro"
+            value={formData.direccion}
+            onChangeText={(text) => {
+              setFormData({...formData, direccion: text});
+              if (errors.direccion) setErrors({...errors, direccion: null});
+            }}
+            placeholderTextColor="#666"
+            multiline
+            numberOfLines={3}
+          />
+          {errors.direccion && (
+            <Text style={styles.errorText}>{errors.direccion}</Text>
+          )}
+        </View>
+
+        <View style={styles.formSectionEnhanced}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIcon}>
+              <Text style={styles.sectionIconText}>🌎</Text>
+            </View>
+            <View style={styles.sectionTitleContainer}>
+              <Text style={styles.formLabelEnhanced}>País de Residencia</Text>
+            </View>
+          </View>
+          <View style={styles.paisContainerEnhanced}>
+            {['Venezuela', 'Chile', 'Colombia', 'Otro'].map((pais) => (
+              <TouchableOpacity
+                key={pais}
+                style={[
+                  styles.paisButtonEnhanced, 
+                  formData.pais === pais && styles.paisButtonEnhancedActive
+                ]}
+                onPress={() => setFormData({...formData, pais})}
+              >
+                <Text style={[
+                  styles.paisButtonEnhancedText, 
+                  formData.pais === pais && styles.paisButtonEnhancedTextActive
+                ]}>
+                  {pais}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.formSectionEnhanced}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionIcon}>
+              <Text style={styles.sectionIconText}>🏠</Text>
+            </View>
+            <View style={styles.sectionTitleContainer}>
+              <Text style={styles.formLabelEnhanced}>Referencia de Ubicación *</Text>
+              <Text style={styles.formHint}>Puntos de referencia para encontrarte</Text>
+            </View>
+          </View>
+          <TextInput
+            style={[styles.formInputEnhanced, errors.dondeVive && styles.inputError]}
+            placeholder="Ej: Frente al supermercado Mercal, casa azul de dos pisos con portón blanco"
+            value={formData.dondeVive}
+            onChangeText={(text) => {
+              setFormData({...formData, dondeVive: text});
+              if (errors.dondeVive) setErrors({...errors, dondeVive: null});
+            }}
+            placeholderTextColor="#666"
+            multiline
+            numberOfLines={3}
+          />
+          {errors.dondeVive && (
+            <Text style={styles.errorText}>{errors.dondeVive}</Text>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+
+  const renderStep2 = () => (
+    <View style={styles.stepContent}>
+      <View style={styles.verificationHeader}>
+        <Text style={styles.verificationTitle}>Verificación de Identidad</Text>
+        <Text style={styles.verificationSubtitle}>
+          Sube fotos claras y legibles de tus documentos
+        </Text>
+      </View>
+
+      {errors.fotos && (
+        <View style={styles.errorBanner}>
+          <Text style={styles.errorBannerText}>⚠️ {errors.fotos}</Text>
+        </View>
+      )}
+
+      <View style={styles.photoSectionCard}>
+        <TouchableOpacity 
+          style={[
+            styles.photoCardEnhanced,
+            formData.fotoPersona && styles.photoCardCompleted
+          ]}
+          onPress={() => handlePhotoPress('fotoPersona')}
+          onLongPress={() => formData.fotoPersona && removePhoto('fotoPersona')}
+        >
+          <View style={[
+            styles.photoIconContainerEnhanced,
+            formData.fotoPersona && styles.photoIconContainerCompleted
+          ]}>
+            {formData.fotoPersona ? (
+              <Text style={styles.photoCheck}>✓</Text>
+            ) : (
+              <Text style={styles.photoIconEnhanced}>👤</Text>
+            )}
+          </View>
+          <View style={styles.photoInfo}>
+            <Text style={styles.photoLabelEnhanced}>Foto Personal</Text>
+            <Text style={styles.photoDescription}>
+              {formData.fotoPersona ? 'Foto subida correctamente' : 'Selfie con fondo claro'}
+            </Text>
+          </View>
+          <View style={styles.photoStatusIcon}>
+            <Text style={[
+              styles.photoStatusText,
+              formData.fotoPersona && styles.photoStatusTextCompleted
+            ]}>
+              {formData.fotoPersona ? '✓' : '+'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <View style={styles.photoDivider} />
+
+        <TouchableOpacity 
+          style={[
+            styles.photoCardEnhanced,
+            formData.fotoCedulaFrontal && styles.photoCardCompleted
+          ]}
+          onPress={() => handlePhotoPress('fotoCedulaFrontal')}
+          onLongPress={() => formData.fotoCedulaFrontal && removePhoto('fotoCedulaFrontal')}
+        >
+          <View style={[
+            styles.photoIconContainerEnhanced,
+            formData.fotoCedulaFrontal && styles.photoIconContainerCompleted
+          ]}>
+            {formData.fotoCedulaFrontal ? (
+              <Text style={styles.photoCheck}>✓</Text>
+            ) : (
+              <Text style={styles.photoIconEnhanced}>🪪</Text>
+            )}
+          </View>
+          <View style={styles.photoInfo}>
+            <Text style={styles.photoLabelEnhanced}>Cédula - Frente</Text>
+            <Text style={styles.photoDescription}>
+              {formData.fotoCedulaFrontal ? 'Foto subida correctamente' : 'Foto clara del frontal'}
+            </Text>
+          </View>
+          <View style={styles.photoStatusIcon}>
+            <Text style={[
+              styles.photoStatusText,
+              formData.fotoCedulaFrontal && styles.photoStatusTextCompleted
+            ]}>
+              {formData.fotoCedulaFrontal ? '✓' : '+'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <View style={styles.photoDivider} />
+
+        <TouchableOpacity 
+          style={[
+            styles.photoCardEnhanced,
+            formData.fotoCedulaReverso && styles.photoCardCompleted
+          ]}
+          onPress={() => handlePhotoPress('fotoCedulaReverso')}
+          onLongPress={() => formData.fotoCedulaReverso && removePhoto('fotoCedulaReverso')}
+        >
+          <View style={[
+            styles.photoIconContainerEnhanced,
+            formData.fotoCedulaReverso && styles.photoIconContainerCompleted
+          ]}>
+            {formData.fotoCedulaReverso ? (
+              <Text style={styles.photoCheck}>✓</Text>
+            ) : (
+              <Text style={styles.photoIconEnhanced}>🪪</Text>
+            )}
+          </View>
+          <View style={styles.photoInfo}>
+            <Text style={styles.photoLabelEnhanced}>Cédula - Reverso</Text>
+            <Text style={styles.photoDescription}>
+              {formData.fotoCedulaReverso ? 'Foto subida correctamente' : 'Foto clara del reverso'}
+            </Text>
+          </View>
+          <View style={styles.photoStatusIcon}>
+            <Text style={[
+              styles.photoStatusText,
+              formData.fotoCedulaReverso && styles.photoStatusTextCompleted
+            ]}>
+              {formData.fotoCedulaReverso ? '✓' : '+'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.tipsCard}>
+        <Text style={styles.tipsTitle}>💡 Consejos para mejores fotos:</Text>
+        <Text style={styles.tipsItem}>• Buena iluminación natural</Text>
+        <Text style={styles.tipsItem}>• Fondo neutro y limpio</Text>
+        <Text style={styles.tipsItem}>• Documentos sin reflejos</Text>
+        <Text style={styles.tipsItem}>• Toca y mantén para eliminar</Text>
+      </View>
+    </View>
+  );
+
+  const renderStep3 = () => (
+    <View style={styles.stepContent}>
+      <View style={styles.reviewHeader}>
+        <View style={styles.reviewIcon}>
+          <Text style={styles.reviewIconText}>📋</Text>
+        </View>
+        <Text style={styles.reviewTitle}>Revisar Información</Text>
+        <Text style={styles.reviewSubtitle}>
+          Verifica que todos los datos sean correctos
+        </Text>
+      </View>
+
+      <View style={styles.reviewCard}>
+        <View style={styles.reviewSection}>
+          <View style={styles.reviewSectionHeader}>
+            <Text style={styles.reviewSectionIcon}>📍</Text>
+            <Text style={styles.reviewSectionTitle}>Dirección</Text>
+          </View>
+          <Text style={styles.reviewValue}>{formData.direccion}</Text>
+          <View style={styles.reviewMeta}>
+            <Text style={styles.reviewMetaText}>🌎 {formData.pais}</Text>
+            <Text style={styles.reviewMetaText}>🏠 {formData.dondeVive}</Text>
+          </View>
+        </View>
+
+        <View style={styles.reviewDivider} />
+
+        <View style={styles.reviewSection}>
+          <View style={styles.reviewSectionHeader}>
+            <Text style={styles.reviewSectionIcon}>📸</Text>
+            <Text style={styles.reviewSectionTitle}>Fotos Subidas</Text>
+          </View>
+          <View style={styles.reviewPhotosGrid}>
+            <View style={[
+              styles.reviewPhotoItem,
+              formData.fotoPersona && styles.reviewPhotoItemCompleted
+            ]}>
+              <Text style={styles.reviewPhotoEmoji}>👤</Text>
+              <Text style={styles.reviewPhotoLabel}>Personal</Text>
+              <Text style={[
+                styles.reviewPhotoStatus,
+                formData.fotoPersona && styles.reviewPhotoStatusCompleted
+              ]}>
+                {formData.fotoPersona ? '✓' : '○'}
+              </Text>
+            </View>
+            <View style={[
+              styles.reviewPhotoItem,
+              formData.fotoCedulaFrontal && styles.reviewPhotoItemCompleted
+            ]}>
+              <Text style={styles.reviewPhotoEmoji}>🪪</Text>
+              <Text style={styles.reviewPhotoLabel}>Cédula Frente</Text>
+              <Text style={[
+                styles.reviewPhotoStatus,
+                formData.fotoCedulaFrontal && styles.reviewPhotoStatusCompleted
+              ]}>
+                {formData.fotoCedulaFrontal ? '✓' : '○'}
+              </Text>
+            </View>
+            <View style={[
+              styles.reviewPhotoItem,
+              formData.fotoCedulaReverso && styles.reviewPhotoItemCompleted
+            ]}>
+              <Text style={styles.reviewPhotoEmoji}>🪪</Text>
+              <Text style={styles.reviewPhotoLabel}>Cédula Reverso</Text>
+              <Text style={[
+                styles.reviewPhotoStatus,
+                formData.fotoCedulaReverso && styles.reviewPhotoStatusCompleted
+              ]}>
+                {formData.fotoCedulaReverso ? '✓' : '○'}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.termsCard}>
+        <Text style={styles.termsText}>
+          Al completar tu registro, confirmas que toda la información proporcionada es verdadera y aceptas nuestras políticas de privacidad.
+        </Text>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.completeRegContainer}>
+      <StatusBar style="light" />
+      
+      {/* Header */}
+      <View style={styles.completeRegHeader}>
+        <View style={styles.headerContent}>
+          <Text style={styles.completeRegTitle}>COMPLETAR PERFIL</Text>
+          <Text style={styles.completeRegSubtitle}>Paso {currentStep} de 3</Text>
+        </View>
+      </View>
+
+      {/* Step Indicator */}
+      {renderStepIndicator()}
+
+      {/* Content */}
+      <ScrollView 
+        style={styles.completeRegContent} 
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.contentContainer}
+      >
+        {currentStep === 1 && renderStep1()}
+        {currentStep === 2 && renderStep2()}
+        {currentStep === 3 && renderStep3()}
+
+        {/* Spacer for button */}
+        <View style={styles.bottomSpacer} />
+      </ScrollView>
+
+      {/* Bottom Actions */}
+      <View style={styles.bottomActions}>
+        {currentStep > 1 && (
+          <TouchableOpacity 
+            style={styles.backStepButton}
+            onPress={handleBack}
+            disabled={isLoading}
+          >
+            <Text style={styles.backStepButtonText}>← ANTERIOR</Text>
+          </TouchableOpacity>
+        )}
+        
+        {currentStep < 3 ? (
+          <TouchableOpacity 
+            style={[
+              styles.nextStepButton,
+              currentStep === 1 && !formData.direccion && styles.buttonDisabled
+            ]}
+            onPress={handleNext}
+            disabled={currentStep === 1 && !formData.direccion}
+          >
+            <Text style={styles.nextStepButtonText}>SIGUIENTE →</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity 
+            style={[styles.completeButtonFinal, isLoading && styles.buttonDisabled]}
+            onPress={handleComplete}
+            disabled={isLoading}
+          >
+            <Text style={styles.completeButtonFinalText}>
+              {isLoading ? '✓ GUARDANDO...' : '✓ COMPLETAR REGISTRO'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <View style={styles.successModalOverlay}>
+          <View style={styles.successModal}>
+            <View style={styles.successIcon}>
+              <Text style={styles.successIconText}>🎉</Text>
+            </View>
+            <Text style={styles.successTitle}>¡Registro Completo!</Text>
+            <Text style={styles.successMessage}>
+              Bienvenido, {user.nombre}. Tu perfil ha sido verificado exitosamente.
+            </Text>
+            <View style={styles.successSpinner} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+// Pantalla de Clientes (vista para cliente)
+function ClientesScreen({ user }) {
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [editData, setEditData] = useState({
+    nombre: user.nombre || '',
+    apellido: user.apellido || '',
+    telefono: user.telefono || '',
+    correo: user.correo || '',
+    direccion: user.direccion || '',
+    dondeVive: user.dondeVive || ''
+  });
+
+  const handleUpdate = async () => {
+    try {
+      const clientes = await storage.getItem('clientes') || [];
+      const clienteIndex = clientes.findIndex(c => c.id === user.id);
+      
+      if (clienteIndex !== -1) {
+        clientes[clienteIndex] = { ...clientes[clienteIndex], ...editData };
+        await storage.setItem('clientes', clientes);
+        
+        Alert.alert('Éxito', 'Datos actualizados correctamente');
+        setShowEditForm(false);
+      }
+    } catch (error) {
+      Alert.alert('Error', 'Error al actualizar datos');
+    }
+  };
+
+  if (showEditForm) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowEditForm(false)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>EDITAR DATOS</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Nombre</Text>
+            <TextInput
+              style={styles.formInput}
+              value={editData.nombre}
+              onChangeText={(text) => setEditData({...editData, nombre: text})}
+              placeholderTextColor="#666"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Apellido</Text>
+            <TextInput
+              style={styles.formInput}
+              value={editData.apellido}
+              onChangeText={(text) => setEditData({...editData, apellido: text})}
+              placeholderTextColor="#666"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Teléfono</Text>
+            <TextInput
+              style={styles.formInput}
+              value={editData.telefono}
+              onChangeText={(text) => setEditData({...editData, telefono: text})}
+              placeholderTextColor="#666"
+              keyboardType="phone-pad"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Correo</Text>
+            <TextInput
+              style={styles.formInput}
+              value={editData.correo}
+              onChangeText={(text) => setEditData({...editData, correo: text})}
+              placeholderTextColor="#666"
+              keyboardType="email-address"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Dirección</Text>
+            <TextInput
+              style={[styles.formInput, styles.inputMultiline]}
+              value={editData.direccion}
+              onChangeText={(text) => setEditData({...editData, direccion: text})}
+              placeholderTextColor="#666"
+              multiline
+              numberOfLines={3}
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>¿Dónde vives?</Text>
+            <TextInput
+              style={[styles.formInput, styles.inputMultiline]}
+              value={editData.dondeVive}
+              onChangeText={(text) => setEditData({...editData, dondeVive: text})}
+              placeholderTextColor="#666"
+              multiline
+              numberOfLines={3}
+            />
+          </View>
+
+          <TouchableOpacity style={styles.saveButton} onPress={handleUpdate}>
+            <Text style={styles.saveButtonText}>ACTUALIZAR DATOS</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>MIS DATOS</Text>
+        <TouchableOpacity onPress={() => setShowEditForm(true)} style={styles.addButton}>
+          <Text style={styles.addButtonText}>EDITAR</Text>
+        </TouchableOpacity>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.clienteCard}>
+          <View style={styles.clienteInfo}>
+            <Text style={styles.clienteNombre}>{user.nombre} {user.apellido}</Text>
+            <Text style={styles.clienteCedula}>Cédula: {user.cedula}</Text>
+            <Text style={styles.clienteTelefono}>Tel: {user.telefono}</Text>
+            <Text style={styles.clienteTelefono}>Correo: {user.correo}</Text>
+            {user.direccion && <Text style={styles.clienteDireccion}>Dirección: {user.direccion}</Text>}
+            {user.dondeVive && <Text style={styles.clienteDireccion}>Ubicación: {user.dondeVive}</Text>}
+            <View style={styles.clienteMeta}>
+              <Text style={styles.clientePais}>{user.pais}</Text>
+              <Text style={styles.clienteFecha}>Reg: {user.fechaRegistro}</Text>
+            </View>
+          </View>
+        </View>
+
+        {!user.registroCompleto && (
+          <View style={styles.warningCard}>
+            <Text style={styles.warningTitle}>Registro Incompleto</Text>
+            <Text style={styles.warningText}>Por favor completa tu información para acceder a todas las funcionalidades</Text>
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Pantalla de Clientes (vista para administrador)
+function AdminClientesScreen() {
+  const [clientes, setClientes] = useState([]);
+  const [searchText, setSearchText] = useState('');
+  const [showClienteDetail, setShowClienteDetail] = useState(null);
+
+  // Cargar clientes del storage al montar
+  React.useEffect(() => {
+    const cargarClientes = async () => {
+      try {
+        const clientesGuardados = await storage.getItem('clientes') || [];
+        setClientes(clientesGuardados);
+      } catch (error) {
+        console.error('Error cargando clientes:', error);
+        setClientes([]);
+      }
+    };
+    cargarClientes();
+  }, []);
+
+  // Filtrar clientes por búsqueda
+  const clientesFiltrados = clientes.filter(cliente => 
+    cliente.nombre.toLowerCase().includes(searchText.toLowerCase()) ||
+    cliente.apellido.toLowerCase().includes(searchText.toLowerCase()) ||
+    cliente.cedula.includes(searchText) ||
+    cliente.telefono.includes(searchText)
+  );
+
+  // Vista de detalles del cliente - DEBE ESTAR ANTES DEL RETURN PRINCIPAL
+  if (showClienteDetail) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowClienteDetail(null)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>DETALLE CLIENTE</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.clienteDetailCard}>
+            <Text style={styles.clienteDetailTitle}>{showClienteDetail.nombre} {showClienteDetail.apellido}</Text>
+            
+            <View style={styles.detailSection}>
+              <Text style={styles.detailSectionTitle}>Información Personal</Text>
+              <Text style={styles.detailText}>Cédula: {showClienteDetail.cedula}</Text>
+              <Text style={styles.detailText}>Teléfono: {showClienteDetail.telefono}</Text>
+              <Text style={styles.detailText}>Correo: {showClienteDetail.correo}</Text>
+            </View>
+
+            {showClienteDetail.direccion && (
+              <View style={styles.detailSection}>
+                <Text style={styles.detailSectionTitle}>Dirección</Text>
+                <Text style={styles.detailText}>{showClienteDetail.direccion}</Text>
+                {showClienteDetail.dondeVive && (
+                  <Text style={styles.detailText}>Referencia: {showClienteDetail.dondeVive}</Text>
+                )}
+                <Text style={styles.detailText}>País: {showClienteDetail.pais}</Text>
+              </View>
+            )}
+
+            <View style={styles.detailSection}>
+              <Text style={styles.detailSectionTitle}>Estado del Registro</Text>
+              <Text style={[
+                styles.detailText, 
+                { color: showClienteDetail.registroCompleto ? '#34C759' : '#FF9500' }
+              ]}>
+                {showClienteDetail.registroCompleto ? '✓ COMPLETO' : '⚠ INCOMPLETO'}
+              </Text>
+              <Text style={styles.detailText}>Fecha de registro: {showClienteDetail.fechaRegistro}</Text>
+              {showClienteDetail.fechaCompletado && (
+                <Text style={styles.detailText}>Fecha completado: {showClienteDetail.fechaCompletado}</Text>
+              )}
+            </View>
+
+            <View style={styles.detailSection}>
+              <Text style={styles.detailSectionTitle}>Fotos</Text>
+              <Text style={styles.detailText}>
+                Foto personal: {showClienteDetail.fotoPersona ? '✓ Subida' : '✗ No subida'}
+              </Text>
+              <Text style={styles.detailText}>
+                Cédula frontal: {showClienteDetail.fotoCedulaFrontal ? '✓ Subida' : '✗ No subida'}
+              </Text>
+              <Text style={styles.detailText}>
+                Cédula reverso: {showClienteDetail.fotoCedulaReverso ? '✓ Subida' : '✗ No subida'}
+              </Text>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Vista principal de clientes
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>CLIENTES</Text>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        {/* Barra de búsqueda */}
+        <View style={styles.searchContainer}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Buscar cliente..."
+            value={searchText}
+            onChangeText={setSearchText}
+            placeholderTextColor="#666"
+          />
+        </View>
+
+        {/* Estadísticas */}
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{clientes.length}</Text>
+            <Text style={styles.statLabel}>TOTAL</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>
+              {clientes.filter(c => c.fechaRegistro === new Date().toISOString().split('T')[0]).length}
+            </Text>
+            <Text style={styles.statLabel}>HOY</Text>
+          </View>
+        </View>
+
+        {/* Lista de clientes */}
+        {clientesFiltrados.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>
+              {searchText ? 'No se encontraron clientes' : 'No hay clientes registrados'}
+            </Text>
+            <Text style={styles.emptyStateSubtext}>
+              {searchText ? 'Intenta con otra búsqueda' : 'Los clientes se registran desde el login'}
+            </Text>
+          </View>
+        ) : (
+          clientesFiltrados.map(c => (
+            <View key={c.id} style={styles.clienteCard}>
+              <View style={styles.clienteInfo}>
+                <Text style={styles.clienteNombre}>{c.nombre} {c.apellido}</Text>
+                <Text style={styles.clienteCedula}>Cédula: {c.cedula}</Text>
+                <Text style={styles.clienteTelefono}>Tel: {c.telefono}</Text>
+                <Text style={styles.clienteTelefono}>Correo: {c.correo}</Text>
+                {c.direccion && <Text style={styles.clienteDireccion}>Dir: {c.direccion}</Text>}
+                {c.dondeVive && <Text style={styles.clienteDireccion}>Ubicación: {c.dondeVive}</Text>}
+                <View style={styles.clienteMeta}>
+                  <Text style={[styles.clientePais, { color: c.registroCompleto ? '#34C759' : '#FF9500' }]}>
+                    {c.registroCompleto ? 'COMPLETO' : 'INCOMPLETO'}
+                  </Text>
+                  <Text style={styles.clienteFecha}>Reg: {c.fechaRegistro}</Text>
+                </View>
+              </View>
+              <View style={styles.clienteActions}>
+                <TouchableOpacity 
+                  style={styles.actionButton} 
+                  onPress={() => setShowClienteDetail(c)}
+                >
+                  <Text style={styles.actionButtonText}>VER</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Pantalla de Préstamos (vista para cliente)
+function PrestamosScreen({ user }) {
+  const [prestamos, setPrestamos] = useState([]);
+  const [showDetail, setShowDetail] = useState(null);
+  const [showPaymentScreen, setShowPaymentScreen] = useState(false);
+  const [selectedPrestamo, setSelectedPrestamo] = useState(null);
+  const [paymentData, setPaymentData] = useState({
+    cuotasSeleccionadas: [],
+    formaPago: 'efectivo',
+    banco: '',
+    numeroReferencia: '',
+    captureUrl: '',
+    montoTotal: 0
+  });
+
+  // Cargar préstamos del cliente al montar
+  React.useEffect(() => {
+    const cargarPrestamos = async () => {
+      try {
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        const prestamosCliente = prestamosGuardados.filter(p => p.clienteId === user.id);
+        setPrestamos(prestamosCliente);
+      } catch (error) {
+        console.error('Error cargando préstamos:', error);
+        setPrestamos([]);
+      }
+    };
+    cargarPrestamos();
+  }, [user.id]);
+
+  // Función para abrir pantalla de pago
+  const handlePayPress = (prestamo) => {
+    setSelectedPrestamo(prestamo);
+    setShowPaymentScreen(true);
+    // Inicializar cuotas pendientes con ajustes por excedentes previos
+    const cuotasPendientes = [];
+    if (prestamo.tipoPago === 'cuota') {
+      for (let i = prestamo.pagos.length + 1; i <= prestamo.cuotas; i++) {
+        // Calcular monto ajustado por excedentes previos
+        let montoAjustado = prestamo.cuotaMensual;
+        
+        // Buscar si hay pagos parciales previos para esta cuota
+        const pagoParcialPrevio = prestamo.pagos.find(p => 
+          p.cuotaNumero === i && (p.pagoParcial || p.aplicadoExcedente || p.pagoCompletoConExcedente)
+        );
+        
+        if (pagoParcialPrevio) {
+          montoAjustado = Math.max(0, montoAjustado - pagoParcialPrevio.monto);
+        }
+        
+        cuotasPendientes.push({
+          numero: i,
+          monto: montoAjustado,
+          montoOriginal: prestamo.cuotaMensual,
+          fechaVencimiento: calcularFechaVencimiento(i, prestamo.diaPago),
+          seleccionada: false,
+          tieneExcedenteAplicado: pagoParcialPrevio ? true : false
+        });
+      }
+    } else {
+      cuotasPendientes.push({
+        numero: 1,
+        monto: prestamo.saldoPendiente,
+        fechaVencimiento: prestamo.fechaPagoUnico,
+        seleccionada: false
+      });
+    }
+    setPaymentData({
+      ...paymentData,
+      cuotasSeleccionadas: cuotasPendientes
+    });
+  };
+
+  // Calcular fecha de vencimiento
+  const calcularFechaVencimiento = (numeroCuota, diaPago) => {
+    const fecha = new Date();
+    fecha.setMonth(fecha.getMonth() + (numeroCuota - 1));
+    fecha.setDate(diaPago);
+    return fecha.toISOString().split('T')[0];
+  };
+
+  // Toggle selección de cuota
+  const toggleCuotaSelection = (index) => {
+    const nuevasCuotas = [...paymentData.cuotasSeleccionadas];
+    nuevasCuotas[index].seleccionada = !nuevasCuotas[index].seleccionada;
+    
+    // Calcular monto total
+    const montoTotal = nuevasCuotas
+      .filter(c => c.seleccionada)
+      .reduce((sum, c) => sum + c.monto, 0);
+    
+    setPaymentData({
+      ...paymentData,
+      cuotasSeleccionadas: nuevasCuotas,
+      montoTotal
+    });
+  };
+
+  // Seleccionar todas las cuotas
+  const selectAllCuotas = () => {
+    const todasSeleccionadas = paymentData.cuotasSeleccionadas.every(c => c.seleccionada);
+    const nuevasCuotas = paymentData.cuotasSeleccionadas.map(c => ({
+      ...c,
+      seleccionada: !todasSeleccionadas
+    }));
+    
+    const montoTotal = !todasSeleccionadas 
+      ? nuevasCuotas.reduce((sum, c) => sum + c.monto, 0)
+      : 0;
+    
+    setPaymentData({
+      ...paymentData,
+      cuotasSeleccionadas: nuevasCuotas,
+      montoTotal
+    });
+  };
+
+  // Procesar pago
+  const handleProcessPayment = async () => {
+    const cuotasSeleccionadas = paymentData.cuotasSeleccionadas.filter(c => c.seleccionada);
+    
+    if (cuotasSeleccionadas.length === 0) {
+      Alert.alert('Error', 'Por favor selecciona al menos una cuota para pagar');
+      return;
+    }
+
+    if (paymentData.formaPago === 'transferencia' && (!paymentData.banco || !paymentData.numeroReferencia)) {
+      Alert.alert('Error', 'Para transferencia debes ingresar banco y número de referencia');
+      return;
+    }
+
+    try {
+      // Actualizar préstamo con los pagos
+      const prestamoActualizado = { ...selectedPrestamo };
+      let montoPagado = paymentData.montoTotal;
+      let mensajePago = '';
+      
+      // Procesar cada cuota seleccionada
+      for (let i = 0; i < cuotasSeleccionadas.length; i++) {
+        const cuota = cuotasSeleccionadas[i];
+        let montoCuota = cuota.monto;
+        
+        // Si es la última cuota y hay excedente, aplicar a siguiente cuota
+        if (i === cuotasSeleccionadas.length - 1 && montoPagado > montoCuota) {
+          const excedente = montoPagado - montoCuota;
+          
+          // Pagar cuota completa
+          const nuevoPago = {
+            id: Date.now().toString() + Math.random(),
+            fecha: new Date().toISOString().split('T')[0],
+            monto: montoCuota,
+            tipo: 'cuota',
+            balance: Math.max(0, prestamoActualizado.saldoPendiente - montoCuota),
+            cuotaNumero: cuota.numero,
+            fechaPago: new Date().toISOString().split('T')[0],
+            comprobante: paymentData.numeroReferencia,
+            formaPago: paymentData.formaPago,
+            banco: paymentData.banco,
+            captureUrl: paymentData.captureUrl,
+            excedente: excedente
+          };
+          
+          prestamoActualizado.pagos.push(nuevoPago);
+          prestamoActualizado.saldoPendiente = nuevoPago.balance;
+          
+          // Aplicar excedente a siguiente cuota si existe
+          if (excedente > 0 && prestamoActualizado.pagos.length < prestamoActualizado.cuotas) {
+            const siguienteCuotaNumero = prestamoActualizado.pagos.length + 1;
+            const siguienteCuotaMonto = prestamoActualizado.cuotaMensual;
+            
+            if (excedente >= siguienteCuotaMonto) {
+              // Pagar siguiente cuota completa
+              const pagoSiguiente = {
+                id: Date.now().toString() + Math.random() + 1,
+                fecha: new Date().toISOString().split('T')[0],
+                monto: siguienteCuotaMonto,
+                tipo: 'cuota',
+                balance: Math.max(0, prestamoActualizado.saldoPendiente - siguienteCuotaMonto),
+                cuotaNumero: siguienteCuotaNumero,
+                fechaPago: new Date().toISOString().split('T')[0],
+                comprobante: paymentData.numeroReferencia,
+                formaPago: paymentData.formaPago,
+                banco: paymentData.banco,
+                captureUrl: paymentData.captureUrl,
+                aplicadoExcedente: true,
+                pagoParcial: false,
+                pagoCompletoConExcedente: true
+              };
+              
+              prestamoActualizado.pagos.push(pagoSiguiente);
+              prestamoActualizado.saldoPendiente = pagoSiguiente.balance;
+              
+              const nuevoExcedente = excedente - siguienteCuotaMonto;
+              mensajePago = `Cuota ${cuota.numero} pagada. Excedente $${excedente.toFixed(2)} aplicado a cuota ${siguienteCuotaNumero}.`;
+              
+              if (nuevoExcedente > 0) {
+                mensajePago += ` Quedan $${nuevoExcedente.toFixed(2)} de excedente.`;
+              }
+            } else {
+              // Pago parcial de siguiente cuota
+              const pagoParcial = {
+                id: Date.now().toString() + Math.random() + 1,
+                fecha: new Date().toISOString().split('T')[0],
+                monto: excedente,
+                tipo: 'cuota',
+                balance: Math.max(0, prestamoActualizado.saldoPendiente - excedente),
+                cuotaNumero: siguienteCuotaNumero,
+                fechaPago: new Date().toISOString().split('T')[0],
+                comprobante: paymentData.numeroReferencia,
+                formaPago: paymentData.formaPago,
+                banco: paymentData.banco,
+                captureUrl: paymentData.captureUrl,
+                aplicadoExcedente: true,
+                pagoParcial: true
+              };
+              
+              prestamoActualizado.pagos.push(pagoParcial);
+              prestamoActualizado.saldoPendiente = pagoParcial.balance;
+              
+              mensajePago = `Cuota ${cuota.numero} pagada. Excedente $${excedente.toFixed(2)} aplicado parcialmente a cuota ${siguienteCuotaNumero}.`;
+            }
+          } else {
+            mensajePago = `Cuota ${cuota.numero} pagada. Excedente $${excedente.toFixed(2)} no se puede aplicar (préstamo casi completado).`;
+          }
+        } else {
+          // Pago normal sin excedente
+          const nuevoPago = {
+            id: Date.now().toString() + Math.random(),
+            fecha: new Date().toISOString().split('T')[0],
+            monto: montoCuota,
+            tipo: 'cuota',
+            balance: Math.max(0, prestamoActualizado.saldoPendiente - montoCuota),
+            cuotaNumero: cuota.numero,
+            fechaPago: new Date().toISOString().split('T')[0],
+            comprobante: paymentData.numeroReferencia,
+            formaPago: paymentData.formaPago,
+            banco: paymentData.banco,
+            captureUrl: paymentData.captureUrl
+          };
+          
+          prestamoActualizado.pagos.push(nuevoPago);
+          prestamoActualizado.saldoPendiente = nuevoPago.balance;
+          
+          if (!mensajePago) {
+            mensajePago = `Cuota ${cuota.numero} pagada correctamente.`;
+          }
+        }
+        
+        montoPagado -= montoCuota;
+      }
+
+      if (prestamoActualizado.saldoPendiente === 0 || 
+          (prestamoActualizado.tipoPago === 'cuota' && prestamoActualizado.pagos.length >= prestamoActualizado.cuotas)) {
+        prestamoActualizado.estado = 'completado';
+      }
+
+      // Guardar en storage
+      const prestamosGuardados = await storage.getItem('prestamos') || [];
+      const prestamosActualizados = prestamosGuardados.map(p => 
+        p.id === selectedPrestamo.id ? prestamoActualizado : p
+      );
+      await storage.setItem('prestamos', prestamosActualizados);
+      
+      // Actualizar estado local
+      setPrestamos(prestamosActualizados.filter(p => p.clienteId === user.id));
+      
+      Alert.alert('Éxito', mensajePago);
+      
+      // Resetear estados
+      setShowPaymentScreen(false);
+      setSelectedPrestamo(null);
+      setPaymentData({
+        cuotasSeleccionadas: [],
+        formaPago: 'efectivo',
+        banco: '',
+        numeroReferencia: '',
+        captureUrl: '',
+        montoTotal: 0
+      });
+      
+    } catch (error) {
+      Alert.alert('Error', 'Error al procesar el pago');
+    }
+  };
+
+  if (showDetail) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowDetail(null)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>DETALLE PRÉSTAMO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoDetailCard}>
+            <Text style={styles.prestamoDetailTitle}>Préstamo #{showDetail.id}</Text>
+            <Text style={styles.prestamoDetailInfo}>Monto: ${showDetail.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Tasa: {showDetail.tasaInteres}%</Text>
+            <Text style={styles.prestamoDetailInfo}>Total: ${showDetail.montoTotal.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Saldo: ${showDetail.saldoPendiente.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Estado: {showDetail.estado.toUpperCase()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Inicio: {showDetail.fechaInicio}</Text>
+            {showDetail.tipoPago === 'cuota' ? (
+              <>
+                <Text style={styles.prestamoDetailInfo}>Cuota mensual: ${showDetail.cuotaMensual.toLocaleString()}</Text>
+                <Text style={styles.prestamoDetailInfo}>Pagadas: {showDetail.pagos.length}/{showDetail.cuotas}</Text>
+              </>
+            ) : (
+              <Text style={styles.prestamoDetailInfo}>Pago único: {showDetail.fechaPagoUnico}</Text>
+            )}
+          </View>
+
+          {/* Botones de acción para préstamos activos */}
+          {showDetail.estado === 'activo' && (
+            <View style={styles.detailActionsContainer}>
+              <TouchableOpacity style={[styles.detailActionButton, styles.editDetailButton]} onPress={() => {}}>
+                <Text style={styles.detailActionButtonText}>EDITAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.detailActionButton, styles.deleteDetailButton]} onPress={() => {}}>
+                <Text style={styles.detailActionButtonText}>ELIMINAR</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.detailActionButton, styles.payDetailButton]} onPress={() => handlePayPress(showDetail)}>
+                <Text style={styles.detailActionButtonText}>PAGAR</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          <Text style={styles.sectionTitle}>HISTORIAL DE PAGOS</Text>
+          {showDetail.pagos.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyStateText}>No hay pagos registrados</Text>
+            </View>
+          ) : (
+            showDetail.pagos.map(pago => (
+              <View key={pago.id} style={styles.pagoCard}>
+                <View style={styles.pagoInfo}>
+                  <Text style={styles.pagoCliente}>Pago #{pago.cuotaNumero}</Text>
+                  <Text style={styles.pagoDetalle}>Fecha: {pago.fechaPago}</Text>
+                  <Text style={styles.pagoDetalle}>Forma: {pago.formaPago}</Text>
+                  {pago.comprobante && <Text style={styles.pagoDetalle}>Comprobante: {pago.comprobante}</Text>}
+                </View>
+                <View style={styles.pagoActions}>
+                  <Text style={styles.pagoMonto}>${pago.monto.toLocaleString()}</Text>
+                  <Text style={[styles.pagoEstado, { color: '#34C759' }]}>PAGADO</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Pantalla de pago mejorada
+  if (showPaymentScreen && selectedPrestamo) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowPaymentScreen(false)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>PAGAR PRÉSTAMO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoInfoCard}>
+            <Text style={styles.prestamoInfoTitle}>{selectedPrestamo.clienteNombre}</Text>
+            <Text style={styles.prestamoInfoText}>Préstamo: ${selectedPrestamo.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoInfoText}>Saldo: ${selectedPrestamo.saldoPendiente.toLocaleString()}</Text>
+          </View>
+
+          <View style={styles.formCard}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitleForm}>SELECCIONAR CUOTAS</Text>
+            </View>
+            
+            <TouchableOpacity 
+              style={styles.selectAllButton}
+              onPress={selectAllCuotas}
+            >
+              <Text style={styles.selectAllButtonText}>
+                {paymentData.cuotasSeleccionadas.every(c => c.seleccionada) ? 'DESMARCAR TODAS' : 'SELECCIONAR TODAS'}
+              </Text>
+            </TouchableOpacity>
+
+            {paymentData.cuotasSeleccionadas.map((cuota, index) => (
+              <TouchableOpacity 
+                key={index}
+                style={[
+                  styles.cuotaCard,
+                  cuota.seleccionada && styles.cuotaCardSelected,
+                  cuota.tieneExcedenteAplicado && styles.cuotaCardConExcedente
+                ]}
+                onPress={() => toggleCuotaSelection(index)}
+              >
+                <View style={styles.cuotaInfo}>
+                  <Text style={styles.cuotaNumero}>Cuota {cuota.numero}</Text>
+                  <Text style={styles.cuotaFecha}>Vence: {cuota.fechaVencimiento}</Text>
+                  <View style={styles.cuotaMontosContainer}>
+                    {cuota.tieneExcedenteAplicado ? (
+                      <>
+                        <Text style={styles.cuotaMontoOriginal}>${cuota.montoOriginal?.toLocaleString()}</Text>
+                        <Text style={styles.cuotaMonto}>${cuota.monto.toLocaleString()}</Text>
+                        <Text style={styles.cuotaExcedente}>Con excedente aplicado</Text>
+                      </>
+                    ) : (
+                      <Text style={styles.cuotaMonto}>${cuota.monto.toLocaleString()}</Text>
+                    )}
+                  </View>
+                </View>
+                <View style={styles.cuotaCheckbox}>
+                  <Text style={[
+                    styles.checkboxText,
+                    cuota.seleccionada && styles.checkboxTextSelected
+                  ]}>
+                    {cuota.seleccionada ? '×' : ''}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.formCard}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitleForm}>FORMA DE PAGO</Text>
+            </View>
+            
+            <View style={styles.tipoPagoContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.tipoPagoButton,
+                  paymentData.formaPago === 'efectivo' && styles.tipoPagoButtonActive
+                ]}
+                onPress={() => setPaymentData({...paymentData, formaPago: 'efectivo'})}
+              >
+                <Text style={styles.tipoPagoButtonText}>Efectivo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.tipoPagoButton,
+                  paymentData.formaPago === 'transferencia' && styles.tipoPagoButtonActive
+                ]}
+                onPress={() => setPaymentData({...paymentData, formaPago: 'transferencia'})}
+              >
+                <Text style={styles.tipoPagoButtonText}>Transferencia</Text>
+              </TouchableOpacity>
+            </View>
+
+            {paymentData.formaPago === 'transferencia' && (
+              <>
+                <View style={styles.formSection}>
+                  <Text style={styles.formLabel}>Banco</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    placeholder="Nombre del banco"
+                    value={paymentData.banco}
+                    onChangeText={(text) => setPaymentData({...paymentData, banco: text})}
+                    placeholderTextColor="#666"
+                  />
+                </View>
+
+                <View style={styles.formSection}>
+                  <Text style={styles.formLabel}>Número de Referencia</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    placeholder="Número de referencia de la transferencia"
+                    value={paymentData.numeroReferencia}
+                    onChangeText={(text) => setPaymentData({...paymentData, numeroReferencia: text})}
+                    placeholderTextColor="#666"
+                  />
+                </View>
+
+                <View style={styles.formSection}>
+                  <Text style={styles.formLabel}>Captura de Comprobante</Text>
+                  <TouchableOpacity 
+                    style={styles.captureButton}
+                    onPress={() => Alert.alert('Captura', 'Función de cámara en desarrollo')}
+                  >
+                    <Text style={styles.captureButtonText}>Tomar Foto</Text>
+                  </TouchableOpacity>
+                  {paymentData.captureUrl && (
+                    <Text style={styles.captureSuccessText}>Foto capturada correctamente</Text>
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+
+          <View style={styles.totalCard}>
+            <Text style={styles.totalLabel}>Total a Pagar:</Text>
+            <Text style={styles.totalAmount}>${paymentData.montoTotal.toLocaleString()}</Text>
+          </View>
+
+          <TouchableOpacity 
+            style={[
+              styles.saveButtonBottom,
+              paymentData.montoTotal === 0 && styles.buttonDisabled
+            ]}
+            onPress={handleProcessPayment}
+            disabled={paymentData.montoTotal === 0}
+          >
+            <Text style={styles.saveButtonText}>
+              {paymentData.montoTotal > 0 ? `PAGAR $${paymentData.montoTotal.toLocaleString()}` : 'SELECCIONA CUOTAS'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  const prestamosActivos = prestamos.filter(p => p.estado === 'activo');
+  const prestamosCompletados = prestamos.filter(p => p.estado === 'completado');
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>PRÉSTAMOS</Text>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{prestamosActivos.length}</Text>
+            <Text style={styles.statLabel}>ACTIVOS</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{prestamosCompletados.length}</Text>
+            <Text style={styles.statLabel}>COMPLETADOS</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>PRÉSTAMOS ACTIVOS</Text>
+        {prestamosActivos.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No tienes préstamos activos</Text>
+          </View>
+        ) : (
+          prestamosActivos.map(p => (
+            <TouchableOpacity 
+              key={p.id} 
+              style={styles.prestamoCard}
+              onPress={() => setShowDetail(p)}
+            >
+              <View style={styles.prestamoHeader}>
+                <Text style={styles.prestamoCliente}>Préstamo #{p.id}</Text>
+                <Text style={[styles.prestamoEstado, { color: '#007AFF' }]}>ACTIVO</Text>
+              </View>
+              <View style={styles.prestamoDetails}>
+                <Text style={styles.prestamoMonto}>${p.monto.toLocaleString()}</Text>
+                <Text style={styles.prestamoInfo}>Tasa: {p.tasaInteres}%</Text>
+                <Text style={styles.prestamoInfo}>Saldo: ${p.saldoPendiente.toLocaleString()}</Text>
+                {p.tipoPago === 'cuota' && (
+                  <Text style={styles.prestamoInfo}>Pagadas: {p.pagos.length}/{p.cuotas}</Text>
+                )}
+              </View>
+              <View style={styles.prestamoFooter}>
+                <Text style={styles.prestamoFecha}>Inicio: {p.fechaInicio}</Text>
+                <Text style={styles.prestamoInfo}>Ver detalles</Text>
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Pantalla de Préstamos (vista para administrador)
+function AdminPrestamosScreen() {
+  const [prestamos, setPrestamos] = useState([]);
+  const [clientes, setClientes] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [showDetail, setShowDetail] = useState(null);
+  const [searchCliente, setSearchCliente] = useState('');
+  const [showClienteSelector, setShowClienteSelector] = useState(false);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [selectedPrestamo, setSelectedPrestamo] = useState(null);
+  const [paymentData, setPaymentData] = useState({
+    monto: '',
+    formaPago: 'efectivo',
+    banco: '',
+    comprobante: '',
+    fechaPago: new Date().toISOString().split('T')[0],
+    cuotasSeleccionadas: [],
+    montoTotal: 0
+  });
+  const [formData, setFormData] = useState({
+    clienteId: '',
+    monto: '',
+    tasaInteres: '10',
+    cuotas: '12',
+    tipoPago: 'cuota',
+    acuerdoPago: 'efectivo',
+    diaPago: '15',
+    fechaPagoUnico: ''
+  });
+
+  // Cargar datos al montar
+  React.useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        const clientesGuardados = await storage.getItem('clientes') || [];
+        setPrestamos(prestamosGuardados);
+        setClientes(clientesGuardados);
+      } catch (error) {
+        console.error('Error cargando datos:', error);
+        setPrestamos([]);
+        setClientes([]);
+      }
+    };
+    cargarDatos();
+  }, []);
+
+  // Calcular préstamo en tiempo real
+  const calcularPrestamo = () => {
+    const monto = parseFloat(formData.monto) || 0;
+    const tasaInteres = parseFloat(formData.tasaInteres) || 0;
+    const cuotas = parseInt(formData.cuotas) || 1;
+    
+    const montoTotal = monto * (1 + tasaInteres / 100);
+    const cuotaMensual = formData.tipoPago === 'cuota' ? montoTotal / cuotas : 0;
+    const totalInteres = montoTotal - monto;
+    
+    return {
+      monto,
+      tasaInteres,
+      cuotas,
+      montoTotal,
+      cuotaMensual,
+      totalInteres
+    };
+  };
+
+  const handleSavePrestamo = async () => {
+    if (!formData.clienteId || !formData.monto) {
+      Alert.alert('Error', 'Por favor selecciona un cliente y ingresa el monto');
+      return;
+    }
+
+    const cliente = clientes.find(c => c.id === formData.clienteId);
+    if (!cliente) {
+      Alert.alert('Error', 'Cliente no encontrado');
+      return;
+    }
+
+    try {
+      const monto = parseFloat(formData.monto);
+      const tasaInteres = parseFloat(formData.tasaInteres);
+      const cuotas = parseInt(formData.cuotas);
+      const montoTotal = monto * (1 + tasaInteres / 100);
+      const cuotaMensual = formData.tipoPago === 'cuota' ? montoTotal / cuotas : 0;
+
+      const nuevoPrestamo = {
+        id: Date.now().toString(),
+        clienteId: formData.clienteId,
+        clienteNombre: `${cliente.nombre} ${cliente.apellido}`,
+        clientePais: cliente.pais,
+        moneda: cliente.pais === 'Venezuela' ? 'USD' : 'CLP',
+        monto: monto,
+        tasaInteres: tasaInteres,
+        cuotas: cuotas,
+        fechaInicio: new Date().toISOString().split('T')[0],
+        fechaFin: formData.tipoPago === 'unico' 
+          ? formData.fechaPagoUnico 
+          : new Date(Date.now() + cuotas * 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        montoTotal: montoTotal,
+        cuotaMensual: cuotaMensual,
+        saldoPendiente: montoTotal,
+        pagos: [],
+        estado: 'activo',
+        tipoPago: formData.tipoPago,
+        acuerdoPago: formData.acuerdoPago,
+        diaPago: formData.tipoPago === 'cuota' ? parseInt(formData.diaPago) : 0,
+        fechaPagoUnico: formData.tipoPago === 'unico' ? formData.fechaPagoUnico : null
+      };
+
+      const prestamosActualizados = [...prestamos, nuevoPrestamo];
+      await storage.setItem('prestamos', prestamosActualizados);
+      setPrestamos(prestamosActualizados);
+
+      Alert.alert('Éxito', 'Préstamo registrado correctamente');
+      setFormData({
+        clienteId: '',
+        monto: '',
+        tasaInteres: '10',
+        cuotas: '12',
+        tipoPago: 'cuota',
+        acuerdoPago: 'efectivo',
+        diaPago: '15',
+        fechaPagoUnico: ''
+      });
+      setShowForm(false);
+    } catch (error) {
+      Alert.alert('Error', 'Error al registrar préstamo');
+    }
+  };
+
+  // Funciones para los botones de acción
+  const handleEditPrestamo = (prestamo) => {
+    Alert.alert('Editar Préstamo', 'Función de edición en desarrollo');
+  };
+
+  const handleDeletePrestamo = async (prestamo) => {
+    Alert.alert(
+      'Eliminar Préstamo',
+      `¿Estás seguro de que deseas eliminar el préstamo de ${prestamo.clienteNombre}?`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { 
+          text: 'Eliminar', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const prestamosActualizados = prestamos.filter(p => p.id !== prestamo.id);
+              await storage.setItem('prestamos', prestamosActualizados);
+              setPrestamos(prestamosActualizados);
+              Alert.alert('Éxito', 'Préstamo eliminado correctamente');
+            } catch (error) {
+              Alert.alert('Error', 'Error al eliminar préstamo');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const handlePayPrestamo = (prestamo) => {
+    // Usar la misma lógica de pago que ya creamos para el cliente
+    setSelectedPrestamo(prestamo);
+    setShowPaymentForm(true);
+    
+    // Inicializar cuotas pendientes
+    const cuotasPendientes = [];
+    if (prestamo.tipoPago === 'cuota') {
+      for (let i = prestamo.pagos.length + 1; i <= prestamo.cuotas; i++) {
+        cuotasPendientes.push({
+          numero: i,
+          monto: prestamo.cuotaMensual,
+          fechaVencimiento: calcularFechaVencimientoAdmin(i, prestamo.diaPago),
+          seleccionada: false
+        });
+      }
+    } else {
+      cuotasPendientes.push({
+        numero: 1,
+        monto: prestamo.saldoPendiente,
+        fechaVencimiento: prestamo.fechaPagoUnico,
+        seleccionada: false
+      });
+    }
+    
+    setPaymentData({
+      monto: '',
+      formaPago: 'efectivo',
+      banco: '',
+      comprobante: '',
+      fechaPago: new Date().toISOString().split('T')[0],
+      cuotasSeleccionadas: cuotasPendientes,
+      montoTotal: 0
+    });
+  };
+
+  // Función para calcular fecha de vencimiento para admin
+  const calcularFechaVencimientoAdmin = (numeroCuota, diaPago) => {
+    const fecha = new Date();
+    fecha.setMonth(fecha.getMonth() + (numeroCuota - 1));
+    fecha.setDate(diaPago);
+    return fecha.toISOString().split('T')[0];
+  };
+
+  // Función para toggle cuotas
+  const toggleCuotaSelectionAdmin = (index) => {
+    const nuevasCuotas = [...paymentData.cuotasSeleccionadas];
+    nuevasCuotas[index].seleccionada = !nuevasCuotas[index].seleccionada;
+    
+    const montoTotal = nuevasCuotas
+      .filter(c => c.seleccionada)
+      .reduce((sum, c) => sum + c.monto, 0);
+    
+    setPaymentData({
+      ...paymentData,
+      cuotasSeleccionadas: nuevasCuotas,
+      montoTotal
+    });
+  };
+
+  // Seleccionar todas las cuotas para admin
+  const selectAllCuotasAdmin = () => {
+    const todasSeleccionadas = paymentData.cuotasSeleccionadas.every(c => c.seleccionada);
+    const nuevasCuotas = paymentData.cuotasSeleccionadas.map(c => ({
+      ...c,
+      seleccionada: !todasSeleccionadas
+    }));
+    
+    const montoTotal = !todasSeleccionadas 
+      ? nuevasCuotas.reduce((sum, c) => sum + c.monto, 0)
+      : 0;
+    
+    setPaymentData({
+      ...paymentData,
+      cuotasSeleccionadas: nuevasCuotas,
+      montoTotal
+    });
+  };
+
+  // Procesar pago para admin
+  const handleProcessPaymentAdmin = async () => {
+    const cuotasSeleccionadas = paymentData.cuotasSeleccionadas.filter(c => c.seleccionada);
+    
+    if (cuotasSeleccionadas.length === 0) {
+      Alert.alert('Error', 'Por favor selecciona al menos una cuota para pagar');
+      return;
+    }
+
+    if (paymentData.formaPago === 'transferencia' && (!paymentData.banco || !paymentData.comprobante)) {
+      Alert.alert('Error', 'Para transferencia debes ingresar banco y número de referencia');
+      return;
+    }
+
+    try {
+      const prestamoActualizado = { ...selectedPrestamo };
+      
+      cuotasSeleccionadas.forEach(cuota => {
+        const nuevoPago = {
+          id: Date.now().toString() + Math.random(),
+          fecha: new Date().toISOString().split('T')[0],
+          monto: cuota.monto,
+          tipo: 'cuota',
+          balance: Math.max(0, prestamoActualizado.saldoPendiente - cuota.monto),
+          cuotaNumero: cuota.numero,
+          fechaPago: paymentData.fechaPago,
+          comprobante: paymentData.comprobante,
+          formaPago: paymentData.formaPago,
+          banco: paymentData.banco,
+          captureUrl: ''
+        };
+        
+        prestamoActualizado.pagos.push(nuevoPago);
+        prestamoActualizado.saldoPendiente = nuevoPago.balance;
+      });
+
+      if (prestamoActualizado.saldoPendiente === 0 || 
+          (prestamoActualizado.tipoPago === 'cuota' && prestamoActualizado.pagos.length >= prestamoActualizado.cuotas)) {
+        prestamoActualizado.estado = 'completado';
+      }
+
+      const prestamosActualizados = prestamos.map(p => 
+        p.id === selectedPrestamo.id ? prestamoActualizado : p
+      );
+      await storage.setItem('prestamos', prestamosActualizados);
+      setPrestamos(prestamosActualizados);
+      
+      Alert.alert('Éxito', `Pago de ${cuotasSeleccionadas.length} cuota(s) registrado correctamente`);
+      
+      setShowPaymentForm(false);
+      setSelectedPrestamo(null);
+      setPaymentData({
+        monto: '',
+        formaPago: 'efectivo',
+        banco: '',
+        comprobante: '',
+        fechaPago: new Date().toISOString().split('T')[0],
+        cuotasSeleccionadas: [],
+        montoTotal: 0
+      });
+      
+    } catch (error) {
+      Alert.alert('Error', 'Error al procesar el pago');
+    }
+  };
+
+  if (showForm) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowForm(false)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>NUEVO PRÉSTAMO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent} showsVerticalScrollIndicator={false}>
+          {/* SECCIÓN 1: CLIENTE */}
+          <View style={styles.formCard}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionNumber}>1</Text>
+              <Text style={styles.sectionTitleForm}>Información del Cliente</Text>
+            </View>
+            
+            <View style={styles.formSection}>
+              <Text style={styles.formLabel}>Selecciona Cliente *</Text>
+              <TouchableOpacity 
+                style={styles.formInput}
+                onPress={() => setShowClienteSelector(!showClienteSelector)}
+              >
+                <Text style={styles.selectorText}>
+                  {formData.clienteId ? 
+                    (() => {
+                      const cliente = clientes.find(c => c.id === formData.clienteId);
+                      return cliente ? `${cliente.nombre} ${cliente.apellido}` : 'Selecciona un cliente';
+                    })() : 
+                    'Selecciona un cliente'
+                  }
+                </Text>
+                <Text style={styles.selectorArrow}>▼</Text>
+              </TouchableOpacity>
+              
+              {showClienteSelector && (
+                <View style={styles.clienteDropdown}>
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Buscar cliente..."
+                    value={searchCliente}
+                    onChangeText={setSearchCliente}
+                    placeholderTextColor="#666"
+                  />
+                  <ScrollView style={styles.clienteSelector}>
+                    {clientes
+                      .filter(cliente => 
+                        searchCliente === '' || 
+                        cliente.nombre.toLowerCase().includes(searchCliente.toLowerCase()) ||
+                        cliente.apellido.toLowerCase().includes(searchCliente.toLowerCase()) ||
+                        cliente.cedula.includes(searchCliente)
+                      )
+                      .map(cliente => (
+                      <TouchableOpacity
+                        key={cliente.id}
+                        style={[
+                          styles.clienteOption,
+                          formData.clienteId === cliente.id && styles.clienteOptionSelected
+                        ]}
+                        onPress={() => {
+                          setFormData({...formData, clienteId: cliente.id});
+                          setShowClienteSelector(false);
+                          setSearchCliente('');
+                        }}
+                      >
+                        <Text style={styles.clienteOptionText}>
+                          {cliente.nombre} {cliente.apellido}
+                        </Text>
+                        <Text style={styles.clienteOptionSub}>{cliente.cedula} - {cliente.telefono}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* SECCIÓN 2: DETALLES DEL PRÉSTAMO */}
+          <View style={styles.formCard}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionNumber}>2</Text>
+              <Text style={styles.sectionTitleForm}>Detalles del Préstamo</Text>
+            </View>
+            
+            <View style={styles.formRow}>
+              <View style={styles.formHalf}>
+                <Text style={styles.formLabel}>Monto *</Text>
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="0.00"
+                  value={formData.monto}
+                  onChangeText={(text) => setFormData({...formData, monto: text})}
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+              </View>
+              <View style={styles.formHalf}>
+                <Text style={styles.formLabel}>Tasa de Interés (%)</Text>
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="10"
+                  value={formData.tasaInteres}
+                  onChangeText={(text) => setFormData({...formData, tasaInteres: text})}
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+              </View>
+            </View>
+
+            {/* Cálculo Automático */}
+            {formData.monto && (
+              <View style={styles.calculationSection}>
+                <Text style={styles.calculationTitle}>Resumen del Préstamo</Text>
+                <View style={styles.calculationRow}>
+                  <Text style={styles.calculationLabel}>Monto Principal:</Text>
+                  <Text style={styles.calculationValue}>${calcularPrestamo().monto.toLocaleString()}</Text>
+                </View>
+                <View style={styles.calculationRow}>
+                  <Text style={styles.calculationLabel}>Interés ({calcularPrestamo().tasaInteres}%):</Text>
+                  <Text style={styles.calculationValue}>${calcularPrestamo().totalInteres.toLocaleString()}</Text>
+                </View>
+                <View style={[styles.calculationRow, styles.calculationTotalRow]}>
+                  <Text style={styles.calculationTotalLabel}>Total a Pagar:</Text>
+                  <Text style={styles.calculationTotalValue}>${calcularPrestamo().montoTotal.toLocaleString()}</Text>
+                </View>
+              </View>
+            )}
+          </View>
+
+          {/* SECCIÓN 3: CONDICIONES DE PAGO */}
+          <View style={styles.formCard}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionNumber}>3</Text>
+              <Text style={styles.sectionTitleForm}>Condiciones de Pago</Text>
+            </View>
+            
+            <View style={styles.formSection}>
+              <Text style={styles.formLabel}>Forma de Pago</Text>
+              <View style={styles.tipoPagoContainer}>
+                <TouchableOpacity
+                  style={[
+                    styles.tipoPagoButton,
+                    formData.acuerdoPago === 'efectivo' && styles.tipoPagoButtonActive
+                  ]}
+                  onPress={() => setFormData({...formData, acuerdoPago: 'efectivo'})}
+                >
+                  <Text style={styles.tipoPagoButtonText}>Efectivo</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.tipoPagoButton,
+                    formData.acuerdoPago === 'transferencia' && styles.tipoPagoButtonActive
+                  ]}
+                  onPress={() => setFormData({...formData, acuerdoPago: 'transferencia'})}
+                >
+                  <Text style={styles.tipoPagoButtonText}>Transferencia</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.formSection}>
+              <Text style={styles.formLabel}>Método de Pago</Text>
+              <View style={styles.tipoPagoContainer}>
+                <TouchableOpacity
+                  style={[
+                    styles.tipoPagoButton,
+                    formData.tipoPago === 'cuota' && styles.tipoPagoButtonActive
+                  ]}
+                  onPress={() => setFormData({...formData, tipoPago: 'cuota'})}
+                >
+                  <Text style={styles.tipoPagoButtonText}>Por Cuotas</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.tipoPagoButton,
+                    formData.tipoPago === 'unico' && styles.tipoPagoButtonActive
+                  ]}
+                  onPress={() => setFormData({...formData, tipoPago: 'unico'})}
+                >
+                  <Text style={styles.tipoPagoButtonText}>Pago Único</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {formData.tipoPago === 'cuota' ? (
+              <>
+                <View style={styles.formRow}>
+                  <View style={styles.formHalf}>
+                    <Text style={styles.formLabel}>Número de Cuotas</Text>
+                    <TextInput
+                      style={styles.formInput}
+                      placeholder="12"
+                      value={formData.cuotas}
+                      onChangeText={(text) => setFormData({...formData, cuotas: text})}
+                      keyboardType="numeric"
+                      placeholderTextColor="#666"
+                    />
+                  </View>
+                  <View style={styles.formHalf}>
+                    <Text style={styles.formLabel}>Día de Pago</Text>
+                    <TextInput
+                      style={styles.formInput}
+                      placeholder="15"
+                      value={formData.diaPago}
+                      onChangeText={(text) => setFormData({...formData, diaPago: text})}
+                      keyboardType="numeric"
+                      placeholderTextColor="#666"
+                    />
+                  </View>
+                </View>
+                
+                {formData.monto && formData.tipoPago === 'cuota' && (
+                  <View style={styles.calculationRow}>
+                    <Text style={styles.calculationLabel}>Cuota Mensual:</Text>
+                    <Text style={styles.calculationHighlight}>${calcularPrestamo().cuotaMensual.toLocaleString(undefined, {maximumFractionDigits: 2})}</Text>
+                  </View>
+                )}
+              </>
+            ) : (
+              <View style={styles.formSection}>
+                <Text style={styles.formLabel}>Fecha de Pago Único</Text>
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="YYYY-MM-DD"
+                  value={formData.fechaPagoUnico}
+                  onChangeText={(text) => setFormData({...formData, fechaPagoUnico: text})}
+                  placeholderTextColor="#666"
+                />
+              </View>
+            )}
+          </View>
+
+          {/* BOTÓN REGISTRAR AL FINAL */}
+          <View style={styles.formBottomContainer}>
+            <TouchableOpacity style={styles.saveButtonBottom} onPress={handleSavePrestamo}>
+              <Text style={styles.saveButtonText}>REGISTRAR PRÉSTAMO</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (showDetail) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowDetail(null)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>DETALLE PRÉSTAMO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoDetailCard}>
+            <Text style={styles.prestamoDetailTitle}>Préstamo #{showDetail.id}</Text>
+            <Text style={styles.prestamoDetailInfo}>Cliente: {showDetail.clienteNombre}</Text>
+            <Text style={styles.prestamoDetailInfo}>Monto: ${showDetail.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Tasa: {showDetail.tasaInteres}%</Text>
+            <Text style={styles.prestamoDetailInfo}>Total: ${showDetail.montoTotal.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Saldo: ${showDetail.saldoPendiente.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Estado: {showDetail.estado.toUpperCase()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Acuerdo: {showDetail.acuerdoPago}</Text>
+            <Text style={styles.prestamoDetailInfo}>Inicio: {showDetail.fechaInicio}</Text>
+            {showDetail.tipoPago === 'cuota' ? (
+              <>
+                <Text style={styles.prestamoDetailInfo}>Cuota mensual: ${showDetail.cuotaMensual.toLocaleString()}</Text>
+                <Text style={styles.prestamoDetailInfo}>Pagadas: {showDetail.pagos.length}/{showDetail.cuotas}</Text>
+              </>
+            ) : (
+              <Text style={styles.prestamoDetailInfo}>Pago único: {showDetail.fechaPagoUnico}</Text>
+            )}
+          </View>
+
+          <View style={styles.prestamoActions}>
+            <TouchableOpacity style={styles.actionButton}>
+              <Text style={styles.actionButtonText}>PAGAR</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#FF9500' }]}>
+              <Text style={styles.actionButtonText}>EDITAR</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.actionButton, { backgroundColor: '#FF3B30' }]}>
+              <Text style={styles.actionButtonText}>ELIMINAR</Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.sectionTitle}>HISTORIAL DE PAGOS</Text>
+          {showDetail.pagos.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyStateText}>No hay pagos registrados</Text>
+            </View>
+          ) : (
+            showDetail.pagos.map(pago => (
+              <View key={pago.id} style={styles.pagoCard}>
+                <View style={styles.pagoInfo}>
+                  <Text style={styles.pagoCliente}>Pago #{pago.cuotaNumero}</Text>
+                  <Text style={styles.pagoDetalle}>Fecha: {pago.fechaPago}</Text>
+                  <Text style={styles.pagoDetalle}>Forma: {pago.formaPago}</Text>
+                  {pago.comprobante && <Text style={styles.pagoDetalle}>Comprobante: {pago.comprobante}</Text>}
+                </View>
+                <View style={styles.pagoActions}>
+                  <Text style={styles.pagoMonto}>${pago.monto.toLocaleString()}</Text>
+                  <Text style={[styles.pagoEstado, { color: '#34C759' }]}>PAGADO</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Pantalla de pago para administrador
+  if (showPaymentForm && selectedPrestamo) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowPaymentForm(false)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>PAGAR PRÉSTAMO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoInfoCard}>
+            <Text style={styles.prestamoInfoTitle}>{selectedPrestamo.clienteNombre}</Text>
+            <Text style={styles.prestamoInfoText}>Préstamo: ${selectedPrestamo.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoInfoText}>Saldo: ${selectedPrestamo.saldoPendiente.toLocaleString()}</Text>
+            {selectedPrestamo.tipoPago === 'cuota' && (
+              <Text style={styles.prestamoInfoText}>
+                Pagadas: {selectedPrestamo.pagos.length}/{selectedPrestamo.cuotas}
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.formCard}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitleForm}>SELECCIONAR CUOTAS</Text>
+            </View>
+            
+            <TouchableOpacity 
+              style={styles.selectAllButton}
+              onPress={selectAllCuotasAdmin}
+            >
+              <Text style={styles.selectAllButtonText}>
+                {paymentData.cuotasSeleccionadas.every(c => c.seleccionada) ? 'DESMARCAR TODAS' : 'SELECCIONAR TODAS'}
+              </Text>
+            </TouchableOpacity>
+
+            {paymentData.cuotasSeleccionadas.map((cuota, index) => (
+              <TouchableOpacity 
+                key={index}
+                style={[
+                  styles.cuotaCard,
+                  cuota.seleccionada && styles.cuotaCardSelected
+                ]}
+                onPress={() => toggleCuotaSelectionAdmin(index)}
+              >
+                <View style={styles.cuotaInfo}>
+                  <Text style={styles.cuotaNumero}>Cuota {cuota.numero}</Text>
+                  <Text style={styles.cuotaFecha}>Vence: {cuota.fechaVencimiento}</Text>
+                  <Text style={styles.cuotaMonto}>${cuota.monto.toLocaleString()}</Text>
+                </View>
+                <View style={styles.cuotaCheckbox}>
+                  <Text style={[
+                    styles.checkboxText,
+                    cuota.seleccionada && styles.checkboxTextSelected
+                  ]}>
+                    {cuota.seleccionada ? '×' : ''}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <View style={styles.formCard}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitleForm}>FORMA DE PAGO</Text>
+            </View>
+            
+            <View style={styles.tipoPagoContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.tipoPagoButton,
+                  paymentData.formaPago === 'efectivo' && styles.tipoPagoButtonActive
+                ]}
+                onPress={() => setPaymentData({...paymentData, formaPago: 'efectivo'})}
+              >
+                <Text style={styles.tipoPagoButtonText}>Efectivo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.tipoPagoButton,
+                  paymentData.formaPago === 'transferencia' && styles.tipoPagoButtonActive
+                ]}
+                onPress={() => setPaymentData({...paymentData, formaPago: 'transferencia'})}
+              >
+                <Text style={styles.tipoPagoButtonText}>Transferencia</Text>
+              </TouchableOpacity>
+            </View>
+
+            {paymentData.formaPago === 'transferencia' && (
+              <>
+                <View style={styles.formSection}>
+                  <Text style={styles.formLabel}>Banco</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    placeholder="Nombre del banco"
+                    value={paymentData.banco}
+                    onChangeText={(text) => setPaymentData({...paymentData, banco: text})}
+                    placeholderTextColor="#666"
+                  />
+                </View>
+
+                <View style={styles.formSection}>
+                  <Text style={styles.formLabel}>Número de Referencia</Text>
+                  <TextInput
+                    style={styles.formInput}
+                    placeholder="Número de referencia de la transferencia"
+                    value={paymentData.comprobante}
+                    onChangeText={(text) => setPaymentData({...paymentData, comprobante: text})}
+                    placeholderTextColor="#666"
+                  />
+                </View>
+
+                <View style={styles.formSection}>
+                  <Text style={styles.formLabel}>Captura de Comprobante</Text>
+                  <TouchableOpacity 
+                    style={styles.captureButton}
+                    onPress={() => Alert.alert('Captura', 'Función de cámara en desarrollo')}
+                  >
+                    <Text style={styles.captureButtonText}>Tomar Foto</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+
+            {paymentData.formaPago === 'efectivo' && (
+              <View style={styles.formSection}>
+                <Text style={styles.formLabel}>Monto Recibido</Text>
+                <TextInput
+                  style={styles.formInput}
+                  placeholder="Monto recibido en efectivo"
+                  value={paymentData.monto}
+                  onChangeText={(text) => setPaymentData({...paymentData, monto: text})}
+                  keyboardType="numeric"
+                  placeholderTextColor="#666"
+                />
+              </View>
+            )}
+          </View>
+
+          <View style={styles.totalCard}>
+            <Text style={styles.totalLabel}>Total a Pagar:</Text>
+            <Text style={styles.totalAmount}>${paymentData.montoTotal.toLocaleString()}</Text>
+          </View>
+
+          <TouchableOpacity 
+            style={[
+              styles.saveButtonBottom,
+              paymentData.montoTotal === 0 && styles.buttonDisabled
+            ]}
+            onPress={handleProcessPaymentAdmin}
+            disabled={paymentData.montoTotal === 0}
+          >
+            <Text style={styles.saveButtonText}>
+              {paymentData.montoTotal > 0 ? `REGISTRAR PAGO $${paymentData.montoTotal.toLocaleString()}` : 'SELECCIONA CUOTAS'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Calcular préstamos activos y completados
+  const prestamosActivos = prestamos.filter(p => p.estado === 'activo');
+  const prestamosCompletados = prestamos.filter(p => p.estado === 'completado');
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>PRÉSTAMOS</Text>
+        <TouchableOpacity onPress={() => setShowForm(true)} style={styles.addButton}>
+          <Text style={styles.addButtonText}>+</Text>
+        </TouchableOpacity>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{prestamos.filter(p => p.estado === 'activo').length}</Text>
+            <Text style={styles.statLabel}>ACTIVOS</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{prestamos.filter(p => p.estado === 'completado').length}</Text>
+            <Text style={styles.statLabel}>COMPLETADOS</Text>
+          </View>
+        </View>
+
+        {prestamosActivos.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No hay préstamos activos</Text>
+            <Text style={styles.emptyStateSubtext}>No hay préstamos activos actualmente</Text>
+          </View>
+        ) : (
+          prestamosActivos.map(p => {
+            // Calcular porcentaje de progreso
+            const progresoPagos = p.tipoPago === 'cuota' 
+              ? Math.round((p.pagos.length / p.cuotas) * 100)
+              : Math.round(((p.montoTotal - p.saldoPendiente) / p.montoTotal) * 100);
+            
+            return (
+            <View key={p.id} style={styles.prestamoCard}>
+              <View style={styles.prestamoHeader}>
+                <Text style={styles.prestamoCliente}>{p.clienteNombre}</Text>
+                <Text style={[styles.prestamoEstado, { 
+                  color: p.estado === 'activo' ? '#007AFF' : '#34C759'
+                }]}>{p.estado.toUpperCase()}</Text>
+              </View>
+              <View style={styles.prestamoDetails}>
+                <Text style={styles.prestamoMonto}>${p.monto.toLocaleString()}</Text>
+                <Text style={styles.prestamoInfo}>Tasa: {p.tasaInteres}%</Text>
+                <Text style={styles.prestamoInfo}>Total: ${p.montoTotal.toLocaleString()}</Text>
+                {p.tipoPago === 'cuota' ? (
+                  <>
+                    <Text style={styles.prestamoInfo}>Cuota: ${p.cuotaMensual.toLocaleString()}</Text>
+                    <Text style={styles.prestamoInfo}>Pagadas: {p.pagos.length}/{p.cuotas}</Text>
+                  </>
+                ) : (
+                  <Text style={styles.prestamoInfo}>Pago único: {p.fechaPagoUnico}</Text>
+                )}
+              </View>
+              <View style={styles.prestamoFooter}>
+                <Text style={styles.prestamoFecha}>Inicio: {p.fechaInicio}</Text>
+                <Text style={styles.prestamoSaldo}>Saldo: ${p.saldoPendiente.toLocaleString()}</Text>
+              </View>
+              
+              {/* Barra de progreso */}
+              <View style={styles.progresoContainer}>
+                <Text style={styles.progresoLabel}>Progreso: {progresoPagos}%</Text>
+                <View style={styles.progresoBar}>
+                  <View 
+                    style={[
+                      styles.progresoFill,
+                      { width: `${progresoPagos}%` }
+                    ]}
+                  />
+                </View>
+              </View>
+              <View style={styles.prestamoActions}>
+                <TouchableOpacity style={[styles.actionButton, styles.editButton]} onPress={() => handleEditPrestamo(p)}>
+                  <Text style={styles.actionButtonText}>EDITAR</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.actionButton, styles.deleteButton]} onPress={() => handleDeletePrestamo(p)}>
+                  <Text style={styles.actionButtonText}>ELIMINAR</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={[styles.actionButton, styles.payButton]} onPress={() => handlePayPrestamo(p)}>
+                  <Text style={styles.actionButtonText}>PAGAR</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            );
+          })
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Pantalla de Préstamos Pago
+function PrestamosPagoScreen() {
+  const [prestamos, setPrestamos] = useState([]);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [selectedPrestamo, setSelectedPrestamo] = useState(null);
+  const [paymentData, setPaymentData] = useState({
+    monto: '',
+    formaPago: 'efectivo',
+    banco: '',
+    comprobante: '',
+    fechaPago: new Date().toISOString().split('T')[0]
+  });
+
+  // Cargar préstamos al montar
+  React.useEffect(() => {
+    const cargarPrestamos = async () => {
+      try {
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        setPrestamos(prestamosGuardados);
+      } catch (error) {
+        console.error('Error cargando préstamos:', error);
+        setPrestamos([]);
+      }
+    };
+    cargarPrestamos();
+  }, []);
+
+  // Obtener pagos de hoy
+  const getPagosHoy = () => {
+    const hoy = new Date().toISOString().split('T')[0];
+    const pagosHoy = [];
+    
+    prestamos.forEach(prestamo => {
+      prestamo.pagos.forEach(pago => {
+        if (pago.fechaPago === hoy) {
+          pagosHoy.push({
+            ...pago,
+            clienteNombre: prestamo.clienteNombre,
+            prestamoId: prestamo.id
+          });
+        }
+      });
+    });
+    
+    return pagosHoy;
+  };
+
+  // Obtener próximos pagos
+  const getProximosPagos = () => {
+    const hoy = new Date();
+    const proximosPagos = [];
+    
+    prestamos.forEach(prestamo => {
+      if (prestamo.estado === 'activo' && prestamo.tipoPago === 'cuota') {
+        const proximaCuota = prestamo.pagos.length + 1;
+        if (proximaCuota <= prestamo.cuotas) {
+          proximosPagos.push({
+            prestamoId: prestamo.id,
+            clienteNombre: prestamo.clienteNombre,
+            cuotaNumero: proximaCuota,
+            monto: prestamo.cuotaMensual,
+            diaPago: prestamo.diaPago,
+            totalCuotas: prestamo.cuotas
+          });
+        }
+      }
+    });
+    
+    return proximosPagos;
+  };
+
+  const handleRegisterPayment = async () => {
+    if (!selectedPrestamo || !paymentData.monto) {
+      Alert.alert('Error', 'Por favor completa todos los campos');
+      return;
+    }
+
+    const montoPago = parseFloat(paymentData.monto);
+    const prestamoActualizado = { ...selectedPrestamo };
+    
+    const nuevoPago = {
+      id: Date.now().toString(),
+      fecha: new Date().toISOString().split('T')[0],
+      monto: montoPago,
+      tipo: 'cuota',
+      balance: Math.max(0, prestamoActualizado.saldoPendiente - montoPago),
+      cuotaNumero: prestamoActualizado.pagos.length + 1,
+      fechaPago: paymentData.fechaPago,
+      comprobante: paymentData.comprobante,
+      formaPago: paymentData.formaPago,
+      banco: paymentData.banco,
+      captureUrl: ''
+    };
+
+    prestamoActualizado.pagos.push(nuevoPago);
+    prestamoActualizado.saldoPendiente = nuevoPago.balance;
+    
+    if (prestamoActualizado.saldoPendiente === 0 || 
+        (prestamoActualizado.tipoPago === 'cuota' && prestamoActualizado.pagos.length >= prestamoActualizado.cuotas)) {
+      prestamoActualizado.estado = 'completado';
+    }
+
+    const prestamosActualizados = prestamos.map(p => 
+      p.id === selectedPrestamo.id ? prestamoActualizado : p
+    );
+    
+    await storage.setItem('prestamos', prestamosActualizados);
+    setPrestamos(prestamosActualizados);
+
+    Alert.alert('Éxito', 'Pago registrado correctamente');
+    setPaymentData({
+      monto: '',
+      formaPago: 'efectivo',
+      banco: '',
+      comprobante: '',
+      fechaPago: new Date().toISOString().split('T')[0]
+    });
+    setShowPaymentForm(false);
+    setSelectedPrestamo(null);
+  };
+
+  const pagosHoy = getPagosHoy();
+  const proximosPagos = getProximosPagos();
+
+  if (showPaymentForm && selectedPrestamo) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowPaymentForm(false)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>REGISTRAR PAGO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoInfoCard}>
+            <Text style={styles.prestamoInfoTitle}>{selectedPrestamo.clienteNombre}</Text>
+            <Text style={styles.prestamoInfoText}>Préstamo: ${selectedPrestamo.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoInfoText}>Saldo: ${selectedPrestamo.saldoPendiente.toLocaleString()}</Text>
+            {selectedPrestamo.tipoPago === 'cuota' && (
+              <Text style={styles.prestamoInfoText}>
+                Cuota {selectedPrestamo.pagos.length + 1} de {selectedPrestamo.cuotas}
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Monto a Pagar *</Text>
+            <TextInput
+              style={styles.formInput}
+              placeholder={selectedPrestamo.tipoPago === 'cuota' 
+                ? `Cuota sugerida: $${selectedPrestamo.cuotaMensual.toLocaleString()}`
+                : `Total: $${selectedPrestamo.saldoPendiente.toLocaleString()}`
+              }
+              value={paymentData.monto}
+              onChangeText={(text) => setPaymentData({...paymentData, monto: text})}
+              keyboardType="numeric"
+              placeholderTextColor="#666"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Fecha de Pago</Text>
+            <TextInput
+              style={styles.formInput}
+              value={paymentData.fechaPago}
+              onChangeText={(text) => setPaymentData({...paymentData, fechaPago: text})}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor="#666"
+            />
+          </View>
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Forma de Pago</Text>
+            <View style={styles.tipoPagoContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.tipoPagoButton,
+                  paymentData.formaPago === 'efectivo' && styles.tipoPagoButtonActive
+                ]}
+                onPress={() => setPaymentData({...paymentData, formaPago: 'efectivo'})}
+              >
+                <Text style={styles.tipoPagoButtonText}>Efectivo</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.tipoPagoButton,
+                  paymentData.formaPago === 'transferencia' && styles.tipoPagoButtonActive
+                ]}
+                onPress={() => setPaymentData({...paymentData, formaPago: 'transferencia'})}
+              >
+                <Text style={styles.tipoPagoButtonText}>Transferencia</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {paymentData.formaPago === 'transferencia' && (
+            <View style={styles.formSection}>
+              <Text style={styles.formLabel}>Banco</Text>
+              <TextInput
+                style={styles.formInput}
+                placeholder="Nombre del banco"
+                value={paymentData.banco}
+                onChangeText={(text) => setPaymentData({...paymentData, banco: text})}
+                placeholderTextColor="#666"
+              />
+            </View>
+          )}
+
+          <View style={styles.formSection}>
+            <Text style={styles.formLabel}>Número de Comprobante</Text>
+            <TextInput
+              style={styles.formInput}
+              placeholder="Opcional"
+              value={paymentData.comprobante}
+              onChangeText={(text) => setPaymentData({...paymentData, comprobante: text})}
+              placeholderTextColor="#666"
+            />
+          </View>
+
+          <TouchableOpacity style={styles.saveButton} onPress={handleRegisterPayment}>
+            <Text style={styles.saveButtonText}>REGISTRAR PAGO</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>PAGOS</Text>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{pagosHoy.length}</Text>
+            <Text style={styles.statLabel}>PAGADOS HOY</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{proximosPagos.length}</Text>
+            <Text style={styles.statLabel}>PRÓXIMOS</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>PRÓXIMOS PAGOS</Text>
+        {proximosPagos.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No hay pagos pendientes</Text>
+          </View>
+        ) : (
+          proximosPagos.map(pago => (
+            <View key={`${pago.prestamoId}-${pago.cuotaNumero}`} style={styles.pagoCard}>
+              <View style={styles.pagoInfo}>
+                <Text style={styles.pagoCliente}>{pago.clienteNombre}</Text>
+                <Text style={styles.pagoDetalle}>Cuota {pago.cuotaNumero} de {pago.totalCuotas}</Text>
+                <Text style={styles.pagoDetalle}>Día de pago: {pago.diaPago}</Text>
+              </View>
+              <View style={styles.pagoActions}>
+                <Text style={styles.pagoMonto}>${pago.monto.toLocaleString()}</Text>
+                <TouchableOpacity 
+                  style={styles.pagarButton}
+                  onPress={() => {
+                    const prestamo = prestamos.find(p => p.id === pago.prestamoId);
+                    setSelectedPrestamo(prestamo);
+                    setShowPaymentForm(true);
+                  }}
+                >
+                  <Text style={styles.pagarButtonText}>PAGAR</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
+        )}
+
+        <Text style={styles.sectionTitle}>PAGOS DE HOY</Text>
+        {pagosHoy.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No hay pagos registrados hoy</Text>
+          </View>
+        ) : (
+          pagosHoy.map(pago => (
+            <View key={pago.id} style={styles.pagoCard}>
+              <View style={styles.pagoInfo}>
+                <Text style={styles.pagoCliente}>{pago.clienteNombre}</Text>
+                <Text style={styles.pagoDetalle}>Forma: {pago.formaPago}</Text>
+                <Text style={styles.pagoDetalle}>Hora: {new Date().toLocaleTimeString()}</Text>
+              </View>
+              <View style={styles.pagoActions}>
+                <Text style={styles.pagoMonto}>${pago.monto.toLocaleString()}</Text>
+                <Text style={[styles.pagoEstado, { color: '#34C759' }]}>PAGADO</Text>
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Pantalla de Alertas
+function AlertasScreen() {
+  const [prestamos, setPrestamos] = useState([]);
+  const [clientes, setClientes] = useState([]);
+
+  // Cargar datos al montar
+  React.useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        const clientesGuardados = await storage.getItem('clientes') || [];
+        setPrestamos(prestamosGuardados);
+        setClientes(clientesGuardados);
+      } catch (error) {
+        console.error('Error cargando datos:', error);
+        setPrestamos([]);
+        setClientes([]);
+      }
+    };
+    cargarDatos();
+  }, []);
+
+  // Generar alertas basadas en préstamos y pagos
+  const generarAlertas = () => {
+    const alertas = [];
+    const hoy = new Date();
+    
+    prestamos.forEach(prestamo => {
+      // Alertas de pagos vencidos
+      if (prestamo.estado === 'activo' && prestamo.tipoPago === 'cuota') {
+        const proximaCuota = prestamo.pagos.length + 1;
+        if (proximaCuota <= prestamo.cuotas) {
+          const diaPago = prestamo.diaPago;
+          const fechaActual = hoy.getDate();
+          const diasAtraso = fechaActual - diaPago;
+          
+          if (diasAtraso > 0 && diasAtraso <= 30) {
+            alertas.push({
+              id: `vencido-${prestamo.id}`,
+              tipo: 'pago_vencido',
+              cliente: prestamo.clienteNombre,
+              mensaje: `Pago vencido hace ${diasAtraso} día(s)`,
+              fecha: hoy.toISOString().split('T')[0],
+              severidad: diasAtraso > 7 ? 'alta' : 'media'
+            });
+          }
+          
+          // Alertas de próximos pagos (3 días antes)
+          if (diasAtraso >= -3 && diasAtraso < 0) {
+            alertas.push({
+              id: `proximo-${prestamo.id}`,
+              tipo: 'proximo_pago',
+              cliente: prestamo.clienteNombre,
+              mensaje: `Pago en ${Math.abs(diasAtraso)} día(s)`,
+              fecha: hoy.toISOString().split('T')[0],
+              severidad: 'baja'
+            });
+          }
+        }
+      }
+      
+      // Alertas de préstamos completados
+      if (prestamo.estado === 'completado') {
+        const fechaCompletado = new Date(prestamo.fechaFin);
+        const diasDesdeCompletado = Math.floor((hoy - fechaCompletado) / (1000 * 60 * 60 * 24));
+        
+        if (diasDesdeCompletado <= 7) {
+          alertas.push({
+            id: `completado-${prestamo.id}`,
+            tipo: 'prestamo_completado',
+            cliente: prestamo.clienteNombre,
+            mensaje: 'Préstamo completado exitosamente',
+            fecha: prestamo.fechaFin,
+            severidad: 'baja'
+          });
+        }
+      }
+    });
+    
+    // Alerta de nuevos clientes (registrados hoy)
+    const clientesHoy = clientes.filter(c => c.fechaRegistro === hoy.toISOString().split('T')[0]);
+    clientesHoy.forEach(cliente => {
+      alertas.push({
+        id: `cliente-${cliente.id}`,
+        tipo: 'nuevo_cliente',
+        cliente: `${cliente.nombre} ${cliente.apellido}`,
+        mensaje: 'Nuevo cliente registrado',
+        fecha: cliente.fechaRegistro,
+        severidad: 'info'
+      });
+    });
+    
+    // Ordenar alertas por severidad y fecha
+    const severidadOrder = { alta: 0, media: 1, baja: 2, info: 3 };
+    return alertas.sort((a, b) => {
+      if (severidadOrder[a.severidad] !== severidadOrder[b.severidad]) {
+        return severidadOrder[a.severidad] - severidadOrder[b.severidad];
+      }
+      return new Date(b.fecha) - new Date(a.fecha);
+    });
+  };
+
+  const alertas = generarAlertas();
+
+  const getAlertIcon = (tipo) => {
+    switch(tipo) {
+      case 'pago_vencido': return '!';
+      case 'proximo_pago': return '!';
+      case 'prestamo_completado': return '!';
+      case 'nuevo_cliente': return '+';
+      default: return '!';
+    }
+  };
+
+  const getAlertColor = (severidad) => {
+    switch(severidad) {
+      case 'alta': return '#FF3B30';
+      case 'media': return '#FF9500';
+      case 'baja': return '#FFCC00';
+      case 'info': return '#34C759';
+      default: return '#888';
+    }
+  };
+
+  const getAlertTitle = (tipo) => {
+    switch(tipo) {
+      case 'pago_vencido': return 'Pago Vencido';
+      case 'proximo_pago': return 'Próximo Pago';
+      case 'prestamo_completado': return 'Préstamo Completado';
+      case 'nuevo_cliente': return 'Nuevo Cliente';
+      default: return 'Alerta';
+    }
+  };
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>ALERTAS</Text>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{alertas.filter(a => a.severidad === 'alta').length}</Text>
+            <Text style={styles.statLabel}>URGENTES</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{alertas.filter(a => a.severidad === 'media').length}</Text>
+            <Text style={styles.statLabel}>MEDIAS</Text>
+          </View>
+        </View>
+
+        {alertas.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No hay alertas activas</Text>
+            <Text style={styles.emptyStateSubtext}>Todo está al día</Text>
+          </View>
+        ) : (
+          alertas.map(a => (
+            <View key={a.id} style={styles.alertCard}>
+              <View style={[styles.alertIcon, { backgroundColor: getAlertColor(a.severidad) }]}>
+                <Text style={styles.alertIconText}>{getAlertIcon(a.tipo)}</Text>
+              </View>
+              <View style={styles.alertContent}>
+                <Text style={styles.alertTitle}>{getAlertTitle(a.tipo)}</Text>
+                <Text style={styles.alertClient}>{a.cliente}</Text>
+                <Text style={styles.alertMessage}>{a.mensaje}</Text>
+                <Text style={styles.alertDate}>{a.fecha}</Text>
+              </View>
+              <View style={styles.alertSeverity}>
+                <Text style={[styles.severityText, { color: getAlertColor(a.severidad) }]}>
+                  {a.severidad.toUpperCase()}
+                </Text>
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Pantalla de Préstamos Completados (vista para cliente)
+function ClientPrestamosCompletadosScreen({ user }) {
+  const [prestamos, setPrestamos] = useState([]);
+  const [showDetail, setShowDetail] = useState(null);
+
+  // Cargar préstamos del cliente al montar
+  React.useEffect(() => {
+    const cargarPrestamos = async () => {
+      try {
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        const prestamosClienteCompletados = prestamosGuardados.filter(p => 
+          p.clienteId === user.id && p.estado === 'completado'
+        );
+        setPrestamos(prestamosClienteCompletados);
+      } catch (error) {
+        console.error('Error cargando préstamos completados del cliente:', error);
+        setPrestamos([]);
+      }
+    };
+    cargarPrestamos();
+  }, [user.id]);
+
+  if (showDetail) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowDetail(null)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>DETALLE PRÉSTAMO COMPLETADO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoDetailCard}>
+            <Text style={styles.prestamoDetailTitle}>Préstamo #{showDetail.id}</Text>
+            <Text style={styles.prestamoDetailInfo}>Monto: ${showDetail.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Tasa: {showDetail.tasaInteres}%</Text>
+            <Text style={styles.prestamoDetailInfo}>Total pagado: ${showDetail.montoTotal.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Estado: {showDetail.estado.toUpperCase()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Inicio: {showDetail.fechaInicio}</Text>
+            <Text style={styles.prestamoDetailInfo}>Completado: {showDetail.pagos[showDetail.pagos.length - 1]?.fechaPago}</Text>
+            {showDetail.tipoPago === 'cuota' ? (
+              <>
+                <Text style={styles.prestamoDetailInfo}>Cuota mensual: ${showDetail.cuotaMensual.toLocaleString()}</Text>
+                <Text style={styles.prestamoDetailInfo}>Cuotas pagadas: {showDetail.pagos.length}/{showDetail.cuotas}</Text>
+              </>
+            ) : (
+              <Text style={styles.prestamoDetailInfo}>Pago único completado</Text>
+            )}
+          </View>
+
+          <Text style={styles.sectionTitle}>HISTORIAL DE PAGOS</Text>
+          {showDetail.pagos.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyStateText}>No hay pagos registrados</Text>
+            </View>
+          ) : (
+            showDetail.pagos.map(pago => (
+              <View key={pago.id} style={styles.pagoCard}>
+                <View style={styles.pagoInfo}>
+                  <Text style={styles.pagoCliente}>Pago #{pago.cuotaNumero}</Text>
+                  <Text style={styles.pagoDetalle}>Fecha: {pago.fechaPago}</Text>
+                  <Text style={styles.pagoDetalle}>Forma: {pago.formaPago}</Text>
+                  {pago.comprobante && <Text style={styles.pagoDetalle}>Comprobante: {pago.comprobante}</Text>}
+                  {pago.aplicadoExcedente && <Text style={styles.pagoDetalle}>Con excedente aplicado</Text>}
+                </View>
+                <View style={styles.pagoActions}>
+                  <Text style={styles.pagoMonto}>${pago.monto.toLocaleString()}</Text>
+                  <Text style={[styles.pagoEstado, { color: '#34C759' }]}>PAGADO</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>PRÉSTAMOS COMPLETADOS</Text>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{prestamos.length}</Text>
+            <Text style={styles.statLabel}>COMPLETADOS</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>
+              ${prestamos.reduce((sum, p) => sum + p.montoTotal, 0).toLocaleString()}
+            </Text>
+            <Text style={styles.statLabel}>TOTAL PAGADO</Text>
+          </View>
+        </View>
+
+        {prestamos.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No tienes préstamos completados</Text>
+            <Text style={styles.emptyStateSubtext}>Tus préstamos completados aparecerán aquí</Text>
+          </View>
+        ) : (
+          prestamos.map(p => (
+            <View key={p.id} style={styles.prestamoCard}>
+              <TouchableOpacity onPress={() => setShowDetail(p)}>
+                <View style={styles.prestamoHeader}>
+                  <Text style={styles.prestamoCliente}>Préstamo #{p.id}</Text>
+                  <Text style={[styles.prestamoEstado, { color: '#34C759' }]}>
+                    {p.estado.toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.prestamoDetails}>
+                  <Text style={styles.prestamoMonto}>${p.monto.toLocaleString()}</Text>
+                  <Text style={styles.prestamoInfo}>Tasa: {p.tasaInteres}%</Text>
+                  <Text style={styles.prestamoInfo}>Total: ${p.montoTotal.toLocaleString()}</Text>
+                  {p.tipoPago === 'cuota' ? (
+                    <>
+                      <Text style={styles.prestamoInfo}>Cuota: ${p.cuotaMensual.toLocaleString()}</Text>
+                      <Text style={styles.prestamoInfo}>Pagadas: {p.pagos.length}/{p.cuotas}</Text>
+                    </>
+                  ) : (
+                    <Text style={styles.prestamoInfo}>Pago único</Text>
+                  )}
+                </View>
+                <View style={styles.prestamoFooter}>
+                  <Text style={styles.prestamoFecha}>Inicio: {p.fechaInicio}</Text>
+                  <Text style={styles.prestamoSaldo}>Completado: {p.pagos[p.pagos.length - 1]?.fechaPago}</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Pantalla de Préstamos Completados (vista para administrador)
+function AdminPrestamosCompletadosScreen() {
+  const [prestamos, setPrestamos] = useState([]);
+  const [showDetail, setShowDetail] = useState(null);
+
+  // Cargar préstamos al montar
+  React.useEffect(() => {
+    const cargarPrestamos = async () => {
+      try {
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        const prestamosCompletados = prestamosGuardados.filter(p => p.estado === 'completado');
+        setPrestamos(prestamosCompletados);
+      } catch (error) {
+        console.error('Error cargando préstamos completados:', error);
+        setPrestamos([]);
+      }
+    };
+    cargarPrestamos();
+  }, []);
+
+  if (showDetail) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowDetail(null)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>DETALLE PRÉSTAMO COMPLETADO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoDetailCard}>
+            <Text style={styles.prestamoDetailTitle}>Préstamo #{showDetail.id}</Text>
+            <Text style={styles.prestamoDetailInfo}>Cliente: {showDetail.clienteNombre}</Text>
+            <Text style={styles.prestamoDetailInfo}>Monto: ${showDetail.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Tasa: {showDetail.tasaInteres}%</Text>
+            <Text style={styles.prestamoDetailInfo}>Total: ${showDetail.montoTotal.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Saldo: ${showDetail.saldoPendiente.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Estado: {showDetail.estado.toUpperCase()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Inicio: {showDetail.fechaInicio}</Text>
+            {showDetail.tipoPago === 'cuota' ? (
+              <>
+                <Text style={styles.prestamoDetailInfo}>Cuota mensual: ${showDetail.cuotaMensual.toLocaleString()}</Text>
+                <Text style={styles.prestamoDetailInfo}>Pagadas: {showDetail.pagos.length}/{showDetail.cuotas}</Text>
+              </>
+            ) : (
+              <Text style={styles.prestamoDetailInfo}>Pago único: {showDetail.fechaPagoUnico}</Text>
+            )}
+          </View>
+
+          <Text style={styles.sectionTitle}>HISTORIAL DE PAGOS COMPLETOS</Text>
+          {showDetail.pagos.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyStateText}>No hay pagos registrados</Text>
+            </View>
+          ) : (
+            showDetail.pagos.map(pago => (
+              <View key={pago.id} style={styles.pagoCard}>
+                <View style={styles.pagoInfo}>
+                  <Text style={styles.pagoCliente}>Pago #{pago.cuotaNumero}</Text>
+                  <Text style={styles.pagoDetalle}>Fecha: {pago.fechaPago}</Text>
+                  <Text style={styles.pagoDetalle}>Forma: {pago.formaPago}</Text>
+                  {pago.comprobante && <Text style={styles.pagoDetalle}>Comprobante: {pago.comprobante}</Text>}
+                  {pago.aplicadoExcedente && <Text style={styles.pagoDetalle}>Con excedente aplicado</Text>}
+                </View>
+                <View style={styles.pagoActions}>
+                  <Text style={styles.pagoMonto}>${pago.monto.toLocaleString()}</Text>
+                  <Text style={[styles.pagoEstado, { color: '#34C759' }]}>COMPLETADO</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>PRÉSTAMOS COMPLETADOS</Text>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{prestamos.length}</Text>
+            <Text style={styles.statLabel}>COMPLETADOS</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>
+              ${prestamos.reduce((sum, p) => sum + p.montoTotal, 0).toLocaleString()}
+            </Text>
+            <Text style={styles.statLabel}>TOTAL RECAUDADO</Text>
+          </View>
+        </View>
+
+        {prestamos.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No hay préstamos completados</Text>
+            <Text style={styles.emptyStateSubtext}>Los préstamos completados aparecerán aquí</Text>
+          </View>
+        ) : (
+          prestamos.map(p => (
+            <View key={p.id} style={styles.prestamoCard}>
+              <TouchableOpacity onPress={() => setShowDetail(p)}>
+                <View style={styles.prestamoHeader}>
+                  <Text style={styles.prestamoCliente}>{p.clienteNombre}</Text>
+                  <Text style={[styles.prestamoEstado, { color: '#34C759' }]}>
+                    {p.estado.toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.prestamoDetails}>
+                  <Text style={styles.prestamoMonto}>${p.monto.toLocaleString()}</Text>
+                  <Text style={styles.prestamoInfo}>Tasa: {p.tasaInteres}%</Text>
+                  <Text style={styles.prestamoInfo}>Total: ${p.montoTotal.toLocaleString()}</Text>
+                  {p.tipoPago === 'cuota' ? (
+                    <>
+                      <Text style={styles.prestamoInfo}>Cuota: ${p.cuotaMensual.toLocaleString()}</Text>
+                      <Text style={styles.prestamoInfo}>Pagadas: {p.pagos.length}/{p.cuotas}</Text>
+                    </>
+                  ) : (
+                    <Text style={styles.prestamoInfo}>Pago único: {p.fechaPagoUnico}</Text>
+                  )}
+                </View>
+                <View style={styles.prestamoFooter}>
+                  <Text style={styles.prestamoFecha}>Inicio: {p.fechaInicio}</Text>
+                  <Text style={styles.prestamoSaldo}>Completado: {p.pagos[p.pagos.length - 1]?.fechaPago}</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Dashboard para Administrador
+function AdminDashboard({ onLogout }) {
+  const [prestamos, setPrestamos] = useState([]);
+  const [showDetail, setShowDetail] = useState(null);
+
+  // Cargar préstamos al montar
+  React.useEffect(() => {
+    const cargarPrestamos = async () => {
+      try {
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        const prestamosCompletados = prestamosGuardados.filter(p => p.estado === 'completado');
+        setPrestamos(prestamosCompletados);
+      } catch (error) {
+        console.error('Error cargando préstamos completados:', error);
+        setPrestamos([]);
+      }
+    };
+    cargarPrestamos();
+  }, []);
+
+  if (showDetail) {
+    return (
+      <View style={styles.screenContainer}>
+        <View style={styles.screenHeader}>
+          <TouchableOpacity onPress={() => setShowDetail(null)} style={styles.backButton}>
+            <Text style={styles.backButtonText}>ATRÁS</Text>
+          </TouchableOpacity>
+          <Text style={styles.screenTitle}>DETALLE PRÉSTAMO COMPLETADO</Text>
+          <View style={{width: 60}} />
+        </View>
+        <ScrollView style={styles.screenContent}>
+          <View style={styles.prestamoDetailCard}>
+            <Text style={styles.prestamoDetailTitle}>Préstamo #{showDetail.id}</Text>
+            <Text style={styles.prestamoDetailInfo}>Cliente: {showDetail.clienteNombre}</Text>
+            <Text style={styles.prestamoDetailInfo}>Monto: ${showDetail.monto.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Tasa: {showDetail.tasaInteres}%</Text>
+            <Text style={styles.prestamoDetailInfo}>Total: ${showDetail.montoTotal.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Saldo: ${showDetail.saldoPendiente.toLocaleString()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Estado: {showDetail.estado.toUpperCase()}</Text>
+            <Text style={styles.prestamoDetailInfo}>Inicio: {showDetail.fechaInicio}</Text>
+            {showDetail.tipoPago === 'cuota' ? (
+              <>
+                <Text style={styles.prestamoDetailInfo}>Cuota mensual: ${showDetail.cuotaMensual.toLocaleString()}</Text>
+                <Text style={styles.prestamoDetailInfo}>Pagadas: {showDetail.pagos.length}/{showDetail.cuotas}</Text>
+              </>
+            ) : (
+              <Text style={styles.prestamoDetailInfo}>Pago único: {showDetail.fechaPagoUnico}</Text>
+            )}
+          </View>
+
+          <Text style={styles.sectionTitle}>HISTORIAL DE PAGOS COMPLETOS</Text>
+          {showDetail.pagos.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyStateText}>No hay pagos registrados</Text>
+            </View>
+          ) : (
+            showDetail.pagos.map(pago => (
+              <View key={pago.id} style={styles.pagoCard}>
+                <View style={styles.pagoInfo}>
+                  <Text style={styles.pagoCliente}>Pago #{pago.cuotaNumero}</Text>
+                  <Text style={styles.pagoDetalle}>Fecha: {pago.fechaPago}</Text>
+                  <Text style={styles.pagoDetalle}>Forma: {pago.formaPago}</Text>
+                  {pago.comprobante && <Text style={styles.pagoDetalle}>Comprobante: {pago.comprobante}</Text>}
+                  {pago.aplicadoExcedente && <Text style={styles.pagoDetalle}>Con excedente aplicado</Text>}
+                </View>
+                <View style={styles.pagoActions}>
+                  <Text style={styles.pagoMonto}>${pago.monto.toLocaleString()}</Text>
+                  <Text style={[styles.pagoEstado, { color: '#34C759' }]}>COMPLETADO</Text>
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screenContainer}>
+      <View style={styles.screenHeader}>
+        <Text style={styles.screenTitle}>PRÉSTAMOS COMPLETADOS</Text>
+      </View>
+      <ScrollView style={styles.screenContent}>
+        <View style={styles.statsGrid}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>{prestamos.length}</Text>
+            <Text style={styles.statLabel}>COMPLETADOS</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={styles.statNum}>
+              ${prestamos.reduce((sum, p) => sum + p.montoTotal, 0).toLocaleString()}
+            </Text>
+            <Text style={styles.statLabel}>TOTAL RECAUDADO</Text>
+          </View>
+        </View>
+
+        {prestamos.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyStateText}>No hay préstamos completados</Text>
+            <Text style={styles.emptyStateSubtext}>Los préstamos completados aparecerán aquí</Text>
+          </View>
+        ) : (
+          prestamos.map(p => (
+            <View key={p.id} style={styles.prestamoCard}>
+              <TouchableOpacity onPress={() => setShowDetail(p)}>
+                <View style={styles.prestamoHeader}>
+                  <Text style={styles.prestamoCliente}>{p.clienteNombre}</Text>
+                  <Text style={[styles.prestamoEstado, { color: '#34C759' }]}>
+                    {p.estado.toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.prestamoDetails}>
+                  <Text style={styles.prestamoMonto}>${p.monto.toLocaleString()}</Text>
+                  <Text style={styles.prestamoInfo}>Tasa: {p.tasaInteres}%</Text>
+                  <Text style={styles.prestamoInfo}>Total: ${p.montoTotal.toLocaleString()}</Text>
+                  {p.tipoPago === 'cuota' ? (
+                    <>
+                      <Text style={styles.prestamoInfo}>Cuota: ${p.cuotaMensual.toLocaleString()}</Text>
+                      <Text style={styles.prestamoInfo}>Pagadas: {p.pagos.length}/{p.cuotas}</Text>
+                    </>
+                  ) : (
+                    <Text style={styles.prestamoInfo}>Pago único: {p.fechaPagoUnico}</Text>
+                  )}
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [slideAnim] = useState(new Animated.Value(-width));
+  const [clientes, setClientes] = useState([]);
+  const [prestamos, setPrestamos] = useState([]);
+  const [alertas, setAlertas] = useState([]);
+
+  // Cargar datos al montar
+  React.useEffect(() => {
+    const cargarDatos = async () => {
+      try {
+        const clientesGuardados = await storage.getItem('clientes') || [];
+        const prestamosGuardados = await storage.getItem('prestamos') || [];
+        setClientes(clientesGuardados);
+        setPrestamos(prestamosGuardados);
+        
+        // Generar alertas
+        const alertasGeneradas = [];
+        const hoy = new Date();
+        
+        prestamosGuardados.forEach(prestamo => {
+          if (prestamo.estado === 'activo' && prestamo.tipoPago === 'cuota') {
+            const proximaCuota = prestamo.pagos.length + 1;
+            if (proximaCuota <= prestamo.cuotas) {
+              const diaPago = prestamo.diaPago;
+              const fechaActual = hoy.getDate();
+              const diasAtraso = fechaActual - diaPago;
+              
+              if (diasAtraso > 0 && diasAtraso <= 30) {
+                alertasGeneradas.push({
+                  id: `vencido-${prestamo.id}`,
+                  cliente: prestamo.clienteNombre,
+                  mensaje: `Pago vencido hace ${diasAtraso} día(s)`,
+                  severidad: diasAtraso > 7 ? 'alta' : 'media'
+                });
+              }
+            }
+          }
+        });
+        
+        setAlertas(alertasGeneradas);
+      } catch (error) {
+        console.error('Error cargando datos:', error);
+      }
+    };
+    cargarDatos();
+  }, []);
+
+  const toggleMenu = () => {
+    if (menuVisible) {
+      Animated.timing(slideAnim, {
+        toValue: -width,
+        duration: 300,
+        useNativeDriver: false,
+      }).start(() => setMenuVisible(false));
+    } else {
+      setMenuVisible(true);
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    }
+  };
+
+  const handleMenuOption = (option) => {
+    setActiveTab(option);
+    toggleMenu();
+  };
+
+  const renderContent = () => {
+    switch(activeTab) {
+      case 'dashboard':
+        return (
+          <View style={styles.screenContainer}>
+            <View style={styles.screenHeader}>
+              <Text style={styles.screenTitle}>DASHBOARD</Text>
+            </View>
+            <ScrollView style={styles.screenContent}>
+              <View style={styles.dashboardGrid}>
+                <View style={styles.dashboardCard}>
+                  <Text style={styles.dashboardNumber}>{clientes.length}</Text>
+                  <Text style={styles.dashboardLabel}>CLIENTES</Text>
+                </View>
+                <View style={styles.dashboardCard}>
+                  <Text style={styles.dashboardNumber}>{prestamos.filter(p => p.estado === 'activo').length}</Text>
+                  <Text style={styles.dashboardLabel}>PRÉSTAMOS ACTIVOS</Text>
+                </View>
+                <View style={styles.dashboardCard}>
+                  <Text style={styles.dashboardNumber}>{alertas.length}</Text>
+                  <Text style={styles.dashboardLabel}>ALERTAS PENDIENTES</Text>
+                </View>
+                <View style={styles.dashboardCard}>
+                  <Text style={styles.dashboardNumber}>
+                    ${prestamos.reduce((sum, p) => sum + p.saldoPendiente, 0).toLocaleString()}
+                  </Text>
+                  <Text style={styles.dashboardLabel}>DINERO PRESTADO</Text>
+                </View>
+              </View>
+
+              <Text style={styles.sectionTitle}>ALERTAS RECIENTES</Text>
+              {alertas.length === 0 ? (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyStateText}>No hay alertas pendientes</Text>
+                </View>
+              ) : (
+                alertas.slice(0, 5).map(alerta => (
+                  <View key={alerta.id} style={styles.alertCard}>
+                    <View style={[styles.alertIcon, { backgroundColor: alerta.severidad === 'alta' ? '#FF3B30' : '#FF9500' }]}>
+                      <Text style={styles.alertIconText}>!</Text>
+                    </View>
+                    <View style={styles.alertContent}>
+                      <Text style={styles.alertTitle}>{alerta.cliente}</Text>
+                      <Text style={styles.alertMessage}>{alerta.mensaje}</Text>
+                    </View>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+          </View>
+        );
+      case 'clientes':
+        return <AdminClientesScreen />;
+      case 'prestamos':
+        return <AdminPrestamosScreen />;
+      case 'prestamos_completados':
+        return <AdminPrestamosCompletadosScreen />;
+      case 'alertas':
+        return <AlertasScreen />;
+      default:
+        return <AdminClientesScreen />;
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Overlay para cerrar menú */}
+      {menuVisible && (
+        <TouchableOpacity 
+          style={styles.overlay} 
+          onPress={toggleMenu}
+          activeOpacity={1}
+        />
+      )}
+      
+      {/* Menú Deslizante */}
+      <Animated.View 
+        style={[
+          styles.menuContainer, 
+          { transform: [{ translateX: slideAnim }] }
+        ]}
+      >
+        <View style={styles.menuHeader}>
+          <Text style={styles.menuTitle}>MENÚ ADMIN</Text>
+          <TouchableOpacity onPress={toggleMenu} style={styles.closeButton}>
+            <Text style={styles.closeButtonText}>×</Text>
+          </TouchableOpacity>
+        </View>
+        
+        <View style={styles.menuItems}>
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'dashboard' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('dashboard')}
+          >
+            <Text style={styles.menuItemIcon}>DASHBOARD</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'clientes' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('clientes')}
+          >
+            <Text style={styles.menuItemIcon}>CLIENTES</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'prestamos' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('prestamos')}
+          >
+            <Text style={styles.menuItemIcon}>PRÉSTAMOS</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'prestamos_completados' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('prestamos_completados')}
+          >
+            <Text style={styles.menuItemIcon}>PRÉSTAMOS COMPLETADOS</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'alertas' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('alertas')}
+          >
+            <Text style={styles.menuItemIcon}>ALERTAS</Text>
+          </TouchableOpacity>
+        </View>
+      </Animated.View>
+
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={toggleMenu} style={styles.menuButton}>
+            <Text style={styles.menuIcon}>=</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>ADMINISTRADOR</Text>
+          <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
+            <Text style={styles.logoutText}>SALIR</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.content}>
+          {renderContent()}
+        </View>
+      </SafeAreaView>
+      <StatusBar style="light" />
+    </View>
+  );
+}
+
+// Dashboard para Cliente
+function ClientDashboard({ user, onLogout }) {
+  const [activeTab, setActiveTab] = useState('clientes');
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [slideAnim] = useState(new Animated.Value(-width));
+
+  const toggleMenu = () => {
+    if (menuVisible) {
+      Animated.timing(slideAnim, {
+        toValue: -width,
+        duration: 300,
+        useNativeDriver: false,
+      }).start(() => setMenuVisible(false));
+    } else {
+      setMenuVisible(true);
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    }
+  };
+
+  const handleMenuOption = (option) => {
+    setActiveTab(option);
+    toggleMenu();
+  };
+
+  const renderContent = () => {
+    switch(activeTab) {
+      case 'clientes':
+        return <ClientesScreen user={user} />;
+      case 'prestamos':
+        return <PrestamosScreen user={user} />;
+      case 'prestamos_completados':
+        return <ClientPrestamosCompletadosScreen user={user} />;
+      case 'alertas':
+        return <AlertasScreen />;
+      default:
+        return <ClientesScreen user={user} />;
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Overlay para cerrar menú */}
+      {menuVisible && (
+        <TouchableOpacity 
+          style={styles.overlay} 
+          onPress={toggleMenu}
+          activeOpacity={1}
+        />
+      )}
+      
+      {/* Menú Deslizante */}
+      <Animated.View 
+        style={[
+          styles.menuContainer, 
+          { transform: [{ translateX: slideAnim }] }
+        ]}
+      >
+        <View style={styles.menuHeader}>
+          <Text style={styles.menuTitle}>MENÚ CLIENTE</Text>
+          <TouchableOpacity onPress={toggleMenu} style={styles.closeButton}>
+            <Text style={styles.closeButtonText}>×</Text>
+          </TouchableOpacity>
+        </View>
+        
+        <View style={styles.menuItems}>
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'clientes' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('clientes')}
+          >
+            <Text style={styles.menuItemIcon}>MIS DATOS</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'prestamos' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('prestamos')}
+          >
+            <Text style={styles.menuItemIcon}>PRÉSTAMOS</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'prestamos_completados' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('prestamos_completados')}
+          >
+            <Text style={styles.menuItemIcon}>PRÉSTAMOS COMPLETADOS</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.menuItem, activeTab === 'alertas' && styles.menuItemActive]}
+            onPress={() => handleMenuOption('alertas')}
+          >
+            <Text style={styles.menuItemIcon}>ALERTAS</Text>
+          </TouchableOpacity>
+        </View>
+      </Animated.View>
+
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={toggleMenu} style={styles.menuButton}>
+            <Text style={styles.menuIcon}>=</Text>
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>CLIENTE</Text>
+          <TouchableOpacity onPress={onLogout} style={styles.logoutBtn}>
+            <Text style={styles.logoutText}>SALIR</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.content}>
+          {renderContent()}
+        </View>
+      </SafeAreaView>
+      <StatusBar style="light" />
+    </View>
+  );
+}
+
+export default function App() {
+  const [authState, setAuthState] = useState({ loggedIn: false, user: null, role: null, needsCompleteRegistration: false });
+
+  const handleLogin = (loginData) => {
+    setAuthState({
+      loggedIn: true,
+      user: loginData.user,
+      role: loginData.role,
+      needsCompleteRegistration: loginData.needsCompleteRegistration || false
+    });
+  };
+
+  const handleLogout = () => {
+    setAuthState({ loggedIn: false, user: null, role: null, needsCompleteRegistration: false });
+  };
+
+  const handleCompleteRegistration = (updatedUser) => {
+    setAuthState({
+      ...authState,
+      user: updatedUser,
+      needsCompleteRegistration: false
+    });
+  };
+
+  if (!authState.loggedIn) {
+    return <LoginScreen onLogin={handleLogin} />;
+  }
+
+  if (authState.needsCompleteRegistration) {
+    return (
+      <CompleteRegistrationScreen 
+        user={authState.user} 
+        onComplete={handleCompleteRegistration}
+      />
+    );
+  }
+
+  if (authState.role === 'admin') {
+    return <AdminDashboard onLogout={handleLogout} />;
+  } else {
+    return <ClientDashboard user={authState.user} onLogout={handleLogout} />;
+  }
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#0f0f0f' },
+  loginBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30 },
+  title: { fontSize: 32, fontWeight: 'bold', color: '#fff', marginBottom: 8, textShadowColor: '#007AFF', textShadowOffset: { width: 0, height: 2 } },
+  subtitle: { fontSize: 16, color: '#a0a0a0', marginBottom: 50, textAlign: 'center' },
+  input: { width: '100%', maxWidth: 320, height: 55, backgroundColor: '#1e1e1e', borderRadius: 12, paddingHorizontal: 20, color: '#fff', marginBottom: 20, fontSize: 16, borderWidth: 1, borderColor: '#333' },
+  inputRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 320 },
+  inputHalf: { width: '48%' },
+  inputMultiline: { height: 100, textAlignVertical: 'top' },
+  button: { width: '100%', maxWidth: 320, height: 55, backgroundColor: '#007AFF', borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 15, shadowColor: '#007AFF', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
+  buttonDisabled: { backgroundColor: '#333', shadowOpacity: 0 },
+  registerButton: { backgroundColor: '#34C759', marginTop: 15, shadowColor: '#34C759', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
+  cancelButton: { backgroundColor: '#FF3B30', marginRight: 10, shadowColor: '#FF3B30', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
+  buttonRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 320, marginTop: 15 },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', letterSpacing: 0.5 },
+  helpText: { color: '#666', marginTop: 30, fontSize: 12, textAlign: 'center' },
+  loginOptions: { marginTop: 40, alignItems: 'center' },
+  linkButton: { paddingVertical: 12 },
+  linkText: { color: '#007AFF', fontSize: 14, textAlign: 'center', fontWeight: '500' },
+  registerLink: { marginTop: 15 },
+  
+  // Form styles
+  paisContainer: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 280, marginTop: 15 },
+  paisButton: { flex: 1, backgroundColor: '#333', paddingVertical: 10, alignItems: 'center', borderRadius: 8, marginHorizontal: 2 },
+  paisButtonActive: { backgroundColor: '#007AFF' },
+  paisButtonText: { color: '#fff', fontSize: 12, fontWeight: '500' },
+  
+  // Header principal
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 50, paddingBottom: 15, backgroundColor: '#1a1a1a', borderBottomWidth: 1, borderBottomColor: '#333' },
+  headerTitle: { fontSize: 22, fontWeight: 'bold', color: '#fff', flex: 1, textAlign: 'center', letterSpacing: 0.5 },
+  logoutBtn: { backgroundColor: '#FF3B30', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 8, shadowColor: '#FF3B30', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.3, shadowRadius: 4, elevation: 3 },
+  logoutText: { color: '#fff', fontWeight: 'bold', fontSize: 12, letterSpacing: 0.5 },
+  
+  // Contenido principal
+  content: { flex: 1, backgroundColor: '#0f0f0f' },
+  
+  // Estilos de pantallas individuales
+  screenContainer: { flex: 1, backgroundColor: '#0f0f0f' },
+  screenHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 30, paddingBottom: 5, backgroundColor: '#1a1a1a', borderBottomWidth: 1, borderBottomColor: '#333' },
+  screenTitle: { fontSize: 22, fontWeight: 'bold', color: '#fff', flex: 1, textAlign: 'center', letterSpacing: 0.5 },
+  screenContent: { flex: 1, padding: 20, paddingTop: 5, paddingBottom: 10 },
+  
+  // Estadísticas
+  statsGrid: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
+  statBox: { backgroundColor: '#1a1a1a', borderRadius: 12, padding: 20, alignItems: 'center', width: '48%', borderWidth: 1, borderColor: '#333' },
+  statNum: { fontSize: 28, fontWeight: 'bold', color: '#007AFF', marginBottom: 5 },
+  statLabel: { fontSize: 12, color: '#888', textAlign: 'center', fontWeight: '500' },
+  
+  // Tarjetas de elementos
+  itemCard: { backgroundColor: '#1a1a1a', borderRadius: 12, padding: 18, marginBottom: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderColor: '#333' },
+  itemTitle: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 4 },
+  itemSub: { fontSize: 14, color: '#a0a0a0' },
+  deuda: { fontSize: 16, fontWeight: 'bold', color: '#FF3B30' },
+  estado: { fontSize: 12, fontWeight: 'bold' },
+  
+  // Estilos para pantalla de pagos
+  pagoContainer: { alignItems: 'flex-end' },
+  pagoMonto: { fontSize: 16, fontWeight: 'bold', color: '#007AFF', marginBottom: 2 },
+  pagoEstado: { fontSize: 12, fontWeight: 'bold' },
+  
+  // Estilos para pantalla de alertas
+  alertCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 15, marginBottom: 10, flexDirection: 'row', alignItems: 'flex-start' },
+  alertIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginRight: 15 },
+  alertIconText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  alertContent: { flex: 1 },
+  alertTitle: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 3 },
+  alertClient: { fontSize: 14, color: '#007AFF', marginBottom: 2 },
+  alertMessage: { fontSize: 14, color: '#ccc', marginBottom: 3 },
+  alertDate: { fontSize: 12, color: '#888' },
+  alertSeverity: { alignItems: 'flex-end' },
+  severityText: { fontSize: 10, fontWeight: 'bold' },
+  
+  // Enhanced client card styles
+  clienteCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 15, marginBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  clienteInfo: { flex: 1 },
+  clienteNombre: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 3 },
+  clienteCedula: { fontSize: 14, color: '#888', marginBottom: 2 },
+  clienteTelefono: { fontSize: 14, color: '#888', marginBottom: 2 },
+  clienteDireccion: { fontSize: 14, color: '#888', marginBottom: 5 },
+  clienteMeta: { flexDirection: 'row', justifyContent: 'space-between' },
+  clientePais: { fontSize: 12, color: '#007AFF' },
+  clienteFecha: { fontSize: 12, color: '#888' },
+  clienteActions: { alignItems: 'flex-end' },
+  actionButton: { backgroundColor: '#007AFF', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4 },
+  actionButtonText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
+  
+  // Cliente detail styles
+  clienteDetailCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 20, marginBottom: 10 },
+  clienteDetailTitle: { fontSize: 20, fontWeight: 'bold', color: '#fff', marginBottom: 20, textAlign: 'center' },
+  detailSection: { marginBottom: 20 },
+  detailSectionTitle: { fontSize: 16, fontWeight: 'bold', color: '#007AFF', marginBottom: 10 },
+  detailText: { fontSize: 14, color: '#fff', marginBottom: 5 },
+  
+  // Search styles
+  searchContainer: { marginBottom: 20 },
+  searchInput: { backgroundColor: '#333', borderRadius: 8, paddingHorizontal: 15, paddingVertical: 12, color: '#fff', fontSize: 16 },
+  
+  // Empty state
+  emptyState: { alignItems: 'center', paddingVertical: 40 },
+  emptyStateText: { fontSize: 16, color: '#888', marginBottom: 5 },
+  emptyStateSubtext: { fontSize: 14, color: '#666' },
+  
+  // Enhanced loan card styles
+  prestamoCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 15, marginBottom: 10 },
+  prestamoHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  prestamoCliente: { fontSize: 16, fontWeight: 'bold', color: '#fff' },
+  prestamoEstado: { fontSize: 12, fontWeight: 'bold' },
+  prestamoDetails: { marginBottom: 10 },
+  prestamoMonto: { fontSize: 18, fontWeight: 'bold', color: '#007AFF', marginBottom: 3 },
+  prestamoInfo: { fontSize: 14, color: '#888', marginBottom: 2 },
+  prestamoFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  prestamoFecha: { fontSize: 12, color: '#888' },
+  prestamoSaldo: { fontSize: 14, fontWeight: 'bold', color: '#FF3B30' },
+  
+  // Form styles for loans - ORGANIZED FORM
+  formCard: { 
+    backgroundColor: '#2a2a2a', 
+    borderRadius: 12, 
+    padding: 20, 
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#3a3a3a'
+  },
+  sectionHeader: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginBottom: 20,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#3a3a3a'
+  },
+  sectionNumber: { 
+    backgroundColor: '#007AFF', 
+    color: '#fff', 
+    width: 28, 
+    height: 28, 
+    borderRadius: 14, 
+    textAlign: 'center', 
+    lineHeight: 28,
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginRight: 10
+  },
+  sectionTitleForm: { 
+    fontSize: 18, 
+    fontWeight: 'bold', 
+    color: '#fff' 
+  },
+  formSection: { marginBottom: 20 },
+  formRow: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between',
+    gap: 15
+  },
+  formHalf: { 
+    flex: 1 
+  },
+  formLabel: { fontSize: 14, fontWeight: 'bold', color: '#aaa', marginBottom: 8 },
+  formBottomContainer: {
+    marginTop: 10,
+    marginBottom: 30,
+    paddingHorizontal: 5
+  },
+  saveButtonBottom: { 
+    backgroundColor: '#007AFF', 
+    paddingVertical: 15, 
+    borderRadius: 10, 
+    alignItems: 'center',
+    marginBottom: 10,
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5
+  },
+  calculationHighlight: { 
+    fontSize: 16, 
+    fontWeight: 'bold', 
+    color: '#34C759' 
+  },
+  formInput: { 
+    backgroundColor: '#333', 
+    borderRadius: 8, 
+    paddingHorizontal: 15, 
+    paddingVertical: 12, 
+    color: '#fff', 
+    fontSize: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between'
+  },
+  clienteSelector: { maxHeight: 200 },
+  clienteDropdown: { 
+    backgroundColor: '#333', 
+    borderRadius: 8, 
+    marginTop: 5,
+    maxHeight: 250,
+    borderWidth: 1,
+    borderColor: '#555'
+  },
+  selectorText: { 
+    flex: 1, 
+    color: '#fff', 
+    fontSize: 16 
+  },
+  selectorArrow: { 
+    color: '#888', 
+    fontSize: 12, 
+    marginLeft: 10 
+  },
+  clienteOption: { backgroundColor: '#333', borderRadius: 8, padding: 12, marginBottom: 8 },
+  clienteOptionSelected: { backgroundColor: '#007AFF' },
+  clienteOptionText: { fontSize: 14, fontWeight: 'bold', color: '#fff' },
+  clienteOptionSub: { fontSize: 12, color: '#888', marginTop: 2 },
+  tipoPagoContainer: { flexDirection: 'row', justifyContent: 'space-between' },
+  tipoPagoButton: { flex: 1, backgroundColor: '#333', paddingVertical: 10, alignItems: 'center', borderRadius: 8, marginHorizontal: 2 },
+  tipoPagoButtonActive: { backgroundColor: '#007AFF' },
+  tipoPagoButtonText: { color: '#fff', fontSize: 12, fontWeight: '500' },
+  saveButton: { backgroundColor: '#007AFF', paddingVertical: 15, borderRadius: 8, alignItems: 'center', marginTop: 10 },
+  saveButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  
+  // Calculation styles
+  calculationSection: { backgroundColor: '#1a1a1a', borderRadius: 10, padding: 15, marginBottom: 20 },
+  calculationTitle: { fontSize: 16, fontWeight: 'bold', color: '#007AFF', marginBottom: 10, textAlign: 'center' },
+  calculationRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  calculationTotalRow: { borderTopWidth: 1, borderTopColor: '#333', paddingTop: 8, marginTop: 5 },
+  calculationLabel: { fontSize: 14, color: '#888' },
+  calculationValue: { fontSize: 14, fontWeight: 'bold', color: '#fff' },
+  calculationTotalLabel: { fontSize: 15, fontWeight: 'bold', color: '#007AFF' },
+  calculationTotalValue: { fontSize: 15, fontWeight: 'bold', color: '#34C759' },
+  
+  // Payment styles
+  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#fff', marginBottom: 15, marginTop: 20 },
+  pagoCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 15, marginBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  pagoInfo: { flex: 1 },
+  pagoCliente: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 3 },
+  pagoDetalle: { fontSize: 14, color: '#888', marginBottom: 2 },
+  pagoActions: { alignItems: 'flex-end' },
+  pagoMonto: { fontSize: 16, fontWeight: 'bold', color: '#007AFF', marginBottom: 5 },
+  pagoEstado: { fontSize: 12, fontWeight: 'bold' },
+  pagarButton: { backgroundColor: '#34C759', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 4 },
+  pagarButtonText: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
+  prestamoInfoCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 15, marginBottom: 20 },
+  prestamoInfoTitle: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 5 },
+  prestamoInfoText: { fontSize: 14, color: '#888', marginBottom: 2 },
+  
+  // Navigation styles
+  backButton: { padding: 5 },
+  backButtonText: { fontSize: 16, color: '#007AFF', fontWeight: 'bold' },
+  addButton: { backgroundColor: '#007AFF', width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  addButtonText: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+  
+  // Complete registration styles
+  completeCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 20, marginBottom: 20, alignItems: 'center' },
+  completeTitle: { fontSize: 20, fontWeight: 'bold', color: '#fff', marginBottom: 5 },
+  completeSubtitle: { fontSize: 14, color: '#888', textAlign: 'center' },
+  photoButton: { backgroundColor: '#333', borderRadius: 8, padding: 15, alignItems: 'center', marginBottom: 10 },
+  photoButtonText: { color: '#fff', fontSize: 16 },
+  warningCard: { backgroundColor: '#FF9500', borderRadius: 10, padding: 15, marginBottom: 20 },
+  warningTitle: { fontSize: 16, fontWeight: 'bold', color: '#fff', marginBottom: 5 },
+  warningText: { fontSize: 14, color: '#fff' },
+  
+  // Dashboard styles
+  dashboardGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 20 },
+  dashboardCard: { width: '48%', backgroundColor: '#2a2a2a', borderRadius: 10, padding: 20, alignItems: 'center', marginBottom: 15 },
+  dashboardNumber: { fontSize: 24, fontWeight: 'bold', color: '#007AFF', marginBottom: 5 },
+  dashboardLabel: { fontSize: 12, color: '#888', textAlign: 'center' },
+  
+  // Loan detail styles
+  prestamoDetailCard: { backgroundColor: '#2a2a2a', borderRadius: 10, padding: 20, marginBottom: 20 },
+  prestamoDetailTitle: { fontSize: 18, fontWeight: 'bold', color: '#fff', marginBottom: 15 },
+  prestamoDetailInfo: { fontSize: 14, color: '#ccc', marginBottom: 5 },
+  prestamoActions: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
+  
+  // Safe area
+  safeArea: { flex: 1 },
+  
+  // Menú hamburguesa
+  overlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    zIndex: 1,
+  },
+  menuContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: width * 0.7,
+    height: '100%',
+    backgroundColor: '#2a2a2a',
+    zIndex: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 2, height: 0 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 5,
+  },
+  menuHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: 50,
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#333',
+  },
+  menuTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#fff',
+  },
+  closeButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#333',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  menuItems: {
+    flex: 1,
+    paddingTop: 20,
+  },
+  menuItem: {
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: '#333',
+  },
+  menuItemActive: {
+    backgroundColor: '#007AFF',
+  },
+  menuItemIcon: {
+    fontSize: 16,
+    color: '#fff',
+    fontWeight: '500',
+  },
+  menuButton: {
+    padding: 5,
+  },
+  menuIcon: {
+    fontSize: 24,
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+
+  // ========== COMPLETE REGISTRATION SCREEN - ENHANCED STYLES ==========
+  completeRegContainer: { 
+    flex: 1, 
+    backgroundColor: '#0f0f0f' 
+  },
+  completeRegHeader: { 
+    backgroundColor: '#1a1a1a', 
+    paddingTop: 50, 
+    paddingBottom: 15,
+    borderBottomWidth: 1, 
+    borderBottomColor: '#333',
+    alignItems: 'center'
+  },
+  headerContent: {
+    alignItems: 'center',
+  },
+  completeRegTitle: { 
+    fontSize: 20, 
+    fontWeight: 'bold', 
+    color: '#fff',
+    letterSpacing: 0.5
+  },
+  completeRegSubtitle: {
+    fontSize: 14,
+    color: '#888',
+    marginTop: 4
+  },
+  completeRegContent: { 
+    flex: 1
+  },
+  contentContainer: {
+    padding: 20,
+    paddingBottom: 100
+  },
+  bottomSpacer: {
+    height: 100
+  },
+
+  // Step Indicator Styles
+  stepIndicator: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    backgroundColor: '#1a1a1a',
+    paddingVertical: 20,
+    paddingHorizontal: 30,
+    borderBottomWidth: 1,
+    borderBottomColor: '#333'
+  },
+  stepRow: {
+    alignItems: 'center',
+    position: 'relative',
+    marginHorizontal: 15
+  },
+  stepCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#333',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#555'
+  },
+  stepCircleActive: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF'
+  },
+  stepCircleCompleted: {
+    backgroundColor: '#34C759',
+    borderColor: '#34C759'
+  },
+  stepNumber: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#888'
+  },
+  stepNumberActive: {
+    color: '#fff'
+  },
+  stepCheck: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#fff'
+  },
+  stepLabel: {
+    fontSize: 11,
+    color: '#666',
+    marginTop: 6,
+    fontWeight: '500'
+  },
+  stepLabelActive: {
+    color: '#fff'
+  },
+  stepLine: {
+    position: 'absolute',
+    top: 17,
+    left: 51,
+    width: 40,
+    height: 2,
+    backgroundColor: '#333'
+  },
+  stepLineActive: {
+    backgroundColor: '#34C759'
+  },
+
+  // Step Content Styles
+  stepContent: {
+    flex: 1
+  },
+
+  // Welcome Card Enhanced
+  welcomeCardEnhanced: {
+    backgroundColor: '#1e1e1e',
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#333'
+  },
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: 16
+  },
+  avatarPlaceholderEnhanced: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  avatarTextEnhanced: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#fff'
+  },
+  avatarRing: {
+    position: 'absolute',
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 2,
+    borderColor: '#007AFF',
+    top: -4,
+    left: -4,
+    opacity: 0.5
+  },
+  welcomeTitleEnhanced: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 6
+  },
+  welcomeSubtitleEnhanced: {
+    fontSize: 14,
+    color: '#888',
+    textAlign: 'center'
+  },
+
+  // Form Card
+  formCard: {
+    backgroundColor: '#1e1e1e',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#333'
+  },
+  formSectionEnhanced: {
+    marginBottom: 20
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 10
+  },
+  sectionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#2a2a2a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12
+  },
+  sectionIconText: {
+    fontSize: 18
+  },
+  sectionTitleContainer: {
+    flex: 1
+  },
+  formLabelEnhanced: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff'
+  },
+  formHint: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2
+  },
+  formInputEnhanced: {
+    backgroundColor: '#2a2a2a',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    color: '#fff',
+    fontSize: 15,
+    textAlignVertical: 'top',
+    minHeight: 80,
+    borderWidth: 1,
+    borderColor: '#333'
+  },
+  inputError: {
+    borderColor: '#FF3B30',
+    borderWidth: 1
+  },
+  errorText: {
+    color: '#FF3B30',
+    fontSize: 12,
+    marginTop: 6,
+    marginLeft: 4
+  },
+  paisContainerEnhanced: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 8
+  },
+  paisButtonEnhanced: {
+    backgroundColor: '#2a2a2a',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginRight: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#333'
+  },
+  paisButtonEnhancedActive: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF'
+  },
+  paisButtonEnhancedText: {
+    color: '#888',
+    fontSize: 14,
+    fontWeight: '500'
+  },
+  paisButtonEnhancedTextActive: {
+    color: '#fff'
+  },
+
+  // Verification Step Styles
+  verificationHeader: {
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingTop: 10
+  },
+  verificationTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 6
+  },
+  verificationSubtitle: {
+    fontSize: 14,
+    color: '#888',
+    textAlign: 'center'
+  },
+  errorBanner: {
+    backgroundColor: 'rgba(255, 59, 48, 0.15)',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#FF3B30',
+    flexDirection: 'row',
+    alignItems: 'center'
+  },
+  errorBannerText: {
+    color: '#FF3B30',
+    fontSize: 14,
+    fontWeight: '500'
+  },
+  photoSectionCard: {
+    backgroundColor: '#1e1e1e',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#333',
+    overflow: 'hidden',
+    marginBottom: 16
+  },
+  photoCardEnhanced: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#1e1e1e'
+  },
+  photoCardCompleted: {
+    backgroundColor: 'rgba(52, 199, 89, 0.05)'
+  },
+  photoDivider: {
+    height: 1,
+    backgroundColor: '#333',
+    marginHorizontal: 16
+  },
+  photoIconContainerEnhanced: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#2a2a2a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14
+  },
+  photoIconContainerCompleted: {
+    backgroundColor: '#34C759'
+  },
+  photoIconEnhanced: {
+    fontSize: 24
+  },
+  photoCheck: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#fff'
+  },
+  photoInfo: {
+    flex: 1
+  },
+  photoLabelEnhanced: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#fff',
+    marginBottom: 3
+  },
+  photoDescription: {
+    fontSize: 13,
+    color: '#888'
+  },
+  photoStatusIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#2a2a2a',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#444'
+  },
+  photoStatusText: {
+    fontSize: 18,
+    color: '#888',
+    fontWeight: 'bold'
+  },
+  photoStatusTextCompleted: {
+    color: '#34C759'
+  },
+  tipsCard: {
+    backgroundColor: '#1e3a5f',
+    borderRadius: 12,
+    padding: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#007AFF'
+  },
+  tipsTitle: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 10
+  },
+  tipsItem: {
+    fontSize: 13,
+    color: '#a0c4ff',
+    marginBottom: 5,
+    marginLeft: 4
+  },
+
+  // Review Step Styles
+  reviewHeader: {
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingTop: 10
+  },
+  reviewIcon: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12
+  },
+  reviewIconText: {
+    fontSize: 28
+  },
+  reviewTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 6
+  },
+  reviewSubtitle: {
+    fontSize: 14,
+    color: '#888',
+    textAlign: 'center'
+  },
+  reviewCard: {
+    backgroundColor: '#1e1e1e',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#333',
+    marginBottom: 16
+  },
+  reviewSection: {
+    marginBottom: 16
+  },
+  reviewSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10
+  },
+  reviewSectionIcon: {
+    fontSize: 18,
+    marginRight: 8
+  },
+  reviewSectionTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff'
+  },
+  reviewValue: {
+    fontSize: 15,
+    color: '#ccc',
+    lineHeight: 22,
+    marginLeft: 26,
+    marginBottom: 10
+  },
+  reviewMeta: {
+    marginLeft: 26,
+    backgroundColor: '#2a2a2a',
+    borderRadius: 8,
+    padding: 10
+  },
+  reviewMetaText: {
+    fontSize: 13,
+    color: '#888',
+    marginBottom: 4
+  },
+  reviewDivider: {
+    height: 1,
+    backgroundColor: '#333',
+    marginVertical: 16
+  },
+  reviewPhotosGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginLeft: 26,
+    marginTop: 10
+  },
+  reviewPhotoItem: {
+    alignItems: 'center',
+    backgroundColor: '#2a2a2a',
+    borderRadius: 12,
+    padding: 12,
+    width: 90,
+    borderWidth: 1,
+    borderColor: '#333'
+  },
+  reviewPhotoItemCompleted: {
+    borderColor: '#34C759',
+    backgroundColor: 'rgba(52, 199, 89, 0.1)'
+  },
+  reviewPhotoEmoji: {
+    fontSize: 24,
+    marginBottom: 6
+  },
+  reviewPhotoLabel: {
+    fontSize: 11,
+    color: '#888',
+    marginBottom: 4
+  },
+  reviewPhotoStatus: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: 'bold'
+  },
+  reviewPhotoStatusCompleted: {
+    color: '#34C759'
+  },
+  termsCard: {
+    backgroundColor: '#2a2a2a',
+    borderRadius: 12,
+    padding: 16,
+    borderLeftWidth: 3,
+    borderLeftColor: '#FF9500'
+  },
+  termsText: {
+    fontSize: 13,
+    color: '#999',
+    lineHeight: 20,
+    textAlign: 'center'
+  },
+
+  // Bottom Actions
+  bottomActions: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#1a1a1a',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#333',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  backStepButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 20
+  },
+  backStepButtonText: {
+    color: '#888',
+    fontSize: 15,
+    fontWeight: '600'
+  },
+  nextStepButton: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 12,
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5
+  },
+  nextStepButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: 'bold'
+  },
+  completeButtonFinal: {
+    backgroundColor: '#34C759',
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 12,
+    shadowColor: '#34C759',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 5
+  },
+  completeButtonFinalText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: 'bold'
+  },
+
+  // Success Modal
+  successModalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.85)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000
+  },
+  successModal: {
+    backgroundColor: '#1e1e1e',
+    borderRadius: 20,
+    padding: 40,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#333',
+    width: '80%',
+    maxWidth: 300
+  },
+  successIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#34C759',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 20
+  },
+  successIconText: {
+    fontSize: 40
+  },
+  successTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 10,
+    textAlign: 'center'
+  },
+  successMessage: {
+    fontSize: 14,
+    color: '#888',
+    textAlign: 'center',
+    marginBottom: 20,
+    lineHeight: 20
+  },
+  successSpinner: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: '#333',
+    borderTopColor: '#34C759',
+    borderStyle: 'solid'
+  },
+
+  // Old Complete Registration styles (for compatibility)
+  completeCard: { 
+    backgroundColor: '#2a2a2a', 
+    borderRadius: 10, 
+    padding: 20, 
+    marginBottom: 20, 
+    alignItems: 'center' 
+  },
+  completeTitle: { 
+    fontSize: 20, 
+    fontWeight: 'bold', 
+    color: '#fff', 
+    marginBottom: 5 
+  },
+  completeSubtitle: { 
+    fontSize: 14, 
+    color: '#888', 
+    textAlign: 'center' 
+  },
+  photoButton: { 
+    backgroundColor: '#333', 
+    borderRadius: 8, 
+    padding: 15, 
+    alignItems: 'center', 
+    marginBottom: 10 
+  },
+  photoButtonText: { 
+    color: '#fff', 
+    fontSize: 16 
+  },
+  warningCard: { 
+    backgroundColor: '#FF9500', 
+    borderRadius: 10, 
+    padding: 15, 
+    marginBottom: 20 
+  },
+  warningTitle: { 
+    fontSize: 16, 
+    fontWeight: 'bold', 
+    color: '#fff', 
+    marginBottom: 5 
+  },
+  warningText: { 
+    fontSize: 14, 
+    color: '#fff' 
+  },
+  photosSection: {
+    marginBottom: 20
+  },
+  photoGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10
+  },
+  submitSection: {
+    marginTop: 10,
+    marginBottom: 30
+  },
+  completeButton: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 15,
+    borderRadius: 10,
+    alignItems: 'center'
+  },
+
+  // Nuevos estilos para botones de acción en préstamos
+  prestamoActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 15,
+    paddingTop: 15,
+    borderTopWidth: 1,
+    borderTopColor: '#333'
+  },
+  editButton: {
+    backgroundColor: '#FF9500',
+    flex: 1,
+    marginRight: 5
+  },
+  deleteButton: {
+    backgroundColor: '#FF3B30',
+    flex: 1,
+    marginRight: 5
+  },
+  payButton: {
+    backgroundColor: '#34C759',
+    flex: 1
+  },
+
+  // Estilos para pantalla de pago mejorada
+  prestamoInfoCard: {
+    backgroundColor: '#2a2a2a',
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#333'
+  },
+  prestamoInfoTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 10,
+    textAlign: 'center'
+  },
+  prestamoInfoText: {
+    fontSize: 14,
+    color: '#ccc',
+    marginBottom: 5
+  },
+  selectAllButton: {
+    backgroundColor: '#007AFF',
+    borderRadius: 8,
+    padding: 12,
+    alignItems: 'center',
+    marginBottom: 15
+  },
+  selectAllButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold'
+  },
+  cuotaCard: {
+    backgroundColor: '#333',
+    borderRadius: 8,
+    padding: 15,
+    marginBottom: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#444'
+  },
+  cuotaCardSelected: {
+    backgroundColor: '#007AFF',
+    borderColor: '#007AFF'
+  },
+  cuotaInfo: {
+    flex: 1
+  },
+  cuotaNumero: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 3
+  },
+  cuotaFecha: {
+    fontSize: 13,
+    color: '#888',
+    marginBottom: 3
+  },
+  cuotaMonto: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#34C759'
+  },
+  cuotaMontosContainer: {
+    alignItems: 'flex-end'
+  },
+  cuotaMontoOriginal: {
+    fontSize: 12,
+    color: '#888',
+    textDecorationLine: 'line-through',
+    marginBottom: 2
+  },
+  cuotaExcedente: {
+    fontSize: 10,
+    color: '#FF9500',
+    marginTop: 2
+  },
+  cuotaCardConExcedente: {
+    backgroundColor: '#2a4a3a',
+    borderColor: '#34C759'
+  },
+  cuotaCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#555',
+    borderWidth: 2,
+    borderColor: '#666',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  checkboxText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: 'transparent'
+  },
+  checkboxTextSelected: {
+    color: '#fff'
+  },
+  captureButton: {
+    backgroundColor: '#333',
+    borderRadius: 8,
+    padding: 15,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#555'
+  },
+  captureButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold'
+  },
+  captureSuccessText: {
+    color: '#34C759',
+    fontSize: 12,
+    marginTop: 8,
+    textAlign: 'center'
+  },
+  totalCard: {
+    backgroundColor: '#1a1a1a',
+    borderRadius: 12,
+    padding: 20,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: '#333'
+  },
+  totalLabel: {
+    fontSize: 16,
+    color: '#ccc'
+  },
+  totalAmount: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#34C759'
+  },
+
+  // Estilos para botones de acción en pantalla de detalles
+  detailActionsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 20,
+    marginBottom: 20
+  },
+  detailActionButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginHorizontal: 5
+  },
+  editDetailButton: {
+    backgroundColor: '#FF9500'
+  },
+  deleteDetailButton: {
+    backgroundColor: '#FF3B30'
+  },
+  payDetailButton: {
+    backgroundColor: '#34C759'
+  },
+  detailActionButtonText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold'
+  },
+
+  // Estilos para barra de progreso
+  progresoContainer: {
+    marginTop: 10,
+    marginBottom: 15
+  },
+  progresoLabel: {
+    fontSize: 12,
+    color: '#888',
+    marginBottom: 5
+  },
+  progresoBar: {
+    height: 6,
+    backgroundColor: '#333',
+    borderRadius: 3,
+    overflow: 'hidden'
+  },
+  progresoFill: {
+    height: '100%',
+    backgroundColor: '#34C759',
+    borderRadius: 3
+  }
+});
