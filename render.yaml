@@ -1,0 +1,31 @@
+services:
+  # Servicio Web para la aplicación
+  - type: web
+    name: gestor-prestamos-web
+    env: node
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    
+  # API para Firebase y backend
+  - type: web
+    name: gestor-prestamos-api
+    env: node
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    
+# Variables de entorno
+environment:
+  - NODE_ENV: production
+  - PORT: 10000
+  
+# Configuración de build
+build:
+  - npm install
+  - npm run build
+
+# Configuración de despliegue
+deploy:
+  - npm install --production
+  - npm start
